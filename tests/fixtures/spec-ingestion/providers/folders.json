@@ -1,0 +1,52 @@
+{
+  "description": "Dossiers non publiés (§4.2, v2.20) : un provider filesystem n'énumère rien sous un dossier en `_`, `node_modules` ou `__MACOSX`, sans diagnostic. Aucun lien symbolique : le cas tourne sur toute plateforme.",
+  "outside": [],
+  "files": [
+    {
+      "path": "series/bretagne-2024/index.md",
+      "content": "---\ntitle: \"Bretagne 2024\"\ndate: 2024-06-15\n---\n\nTexte libre affiché avant la galerie.\n"
+    },
+    {
+      "path": "series/bretagne-2024/media/01.jpg",
+      "content": "series/bretagne-2024/media/01.jpg\n"
+    },
+    {
+      "path": "hyperfocale.json",
+      "content": "{\n  \"version\": 1,\n  \"roots\": [\n    {\n      \"path\": \"series\",\n      \"kind\": \"series\"\n    }\n  ]\n}\n"
+    },
+    {
+      "path": "_modele-serie/index.md",
+      "content": "Modèle.\n"
+    },
+    {
+      "path": "series/_brouillon/index.md",
+      "content": "Brouillon.\n"
+    },
+    {
+      "path": "series/bretagne-2024/_selection/01.jpg",
+      "content": "x\n"
+    },
+    {
+      "path": "node_modules/paquet/index.js",
+      "content": "x\n"
+    },
+    {
+      "path": "__MACOSX/series/01.jpg",
+      "content": "x\n"
+    },
+    {
+      "path": "series/_note.md",
+      "content": "Un fichier, pas un dossier.\n"
+    }
+  ],
+  "symlinks": [],
+  "expected": {
+    "entries": [
+      "hyperfocale.json",
+      "series/_note.md",
+      "series/bretagne-2024/index.md",
+      "series/bretagne-2024/media/01.jpg"
+    ],
+    "diagnostics": []
+  }
+}

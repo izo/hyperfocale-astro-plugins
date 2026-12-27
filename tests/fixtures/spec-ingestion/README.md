@@ -1,6 +1,6 @@
 # Fixtures de conformité — Couche 4 (Ingestion)
 
-Corpus de conformité **cross-language** de la couche 4 de `spec-hyperfocale.md` (§4.1 à §4.12). Toute implémentation du contrat d'ingestion — plugin TypeScript `@regrets/hyperfocale`, CMS Swift, outil tiers — DOIT produire exactement les résultats attendus ici. Ces fichiers sont normatifs au même titre que la prose : en cas de désaccord entre une fixture et le texte, c'est un défaut de la spec, à remonter sur [izo/hyperfocale-spec](https://github.com/izo/hyperfocale-spec/issues) avant tout code divergent.
+Corpus de conformité **cross-language** de la couche 4 de `spec-hyperfocale.md` (§4.1 à §4.12), et des racines du corpus (§1.13). Toute implémentation du contrat d'ingestion — plugin TypeScript `@regrets/hyperfocale`, CMS Swift, outil tiers — DOIT produire exactement les résultats attendus ici. Ces fichiers sont normatifs au même titre que la prose : en cas de désaccord entre une fixture et le texte, c'est un défaut de la spec, à remonter sur [izo/hyperfocale-spec](https://github.com/izo/hyperfocale-spec/issues) avant tout code divergent.
 
 Un consommateur copie ce dossier à une **ref git épinglée** (commit ou tag) et parcourt toutes les fixtures dans ses tests. Toute évolution du contrat met à jour les fixtures dans la même PR que la prose (epic [#23](https://github.com/izo/hyperfocale-spec/issues/23)).
 
@@ -17,7 +17,8 @@ fixtures/ingestion/
 ├── guard/<cas>.json           diagnostics attendus de la garde de publication
 ├── snapshot-id/<cas>.json     identifiant attendu d'une liste d'entrées
 ├── paths/<cas>.json           normalisation, validité, exclusion, classification, collisions
-├── providers/<cas>.json       comportement d'un provider filesystem à l'énumération (liens symboliques, dossier de retour, marqueur iCloud)
+├── providers/<cas>.json       comportement d'un provider filesystem à l'énumération (liens symboliques, dossiers non publiés, dossier de retour, marqueur iCloud)
+├── roots/<cas>.json           hyperfocale.json : lecture, dossiers écartés, noms et emplacement à l'écriture (§1.13)
 └── hashes/vectors.json        vecteurs de hash sha256 et dropbox
 ```
 
@@ -46,6 +47,9 @@ Arborescence d'entrée. Un provider filesystem la parcourt récursivement ; chaq
 | `originals` | dossier de travail (ex-profil `project` G.12, repris par Hyperfocus) : RAW `.RAF`, sidecars `.xmp`, JPEG de l'appareil (extensions en majuscules), devis PDF | aucun |
 | `responses` | dossier de retour `_responses/` à la racine du corpus (§4.2, v2.18) : `poll.json` et son rendu `poll.md` n'entrent pas au snapshot, qui ne compte que les trois fichiers de la série ; la série porte `private: true` et un bloc `delivery:` (G.13), que la couche 4 ne valide pas | aucun |
 | `roots` | racines de validation (`validation/roots.json`, `validation/roots-default.json`) | selon la racine |
+| `galleries` | racines déclarées par `hyperfocale.json` (`series`, `pages`, `other`) et dossiers en `_` (§1.13, §4.2) | aucun |
+| `security-roots` | contrôles de sécurité *(v2.20, §4.10)* sur tout ce qui est publié : racines `pages` et `other`, `.md` de page qui n'est pas un index (`pages/bio.md`), `media/index.md` lu sous `pages` seulement, `index.mdx` et média actif hors racines, `images.json`, dossier écarté qui n'en reçoit aucun | ceux de `validation/security-roots.json` |
+| `conflicted-copy-folder` | dossier de série en copie de conflit (`voyage 2/`) | `conflicted-copy` + `slug-invalid` |
 | `invalid-<code>` | un corpus par diagnostic de validation `error` ou `warning` qui dépend du contenu | exactement `<code>` |
 | `cover-cumulative` | `cover` relatif vers un document joint absent : deux diagnostics sur le même fichier | `cover-not-found` + `cover-not-image` |
 | `container-section` | conteneur dont les sous-séries passent par un rangement (`lots/`) et par une page de section (`rubrique/`) : transparents, parent = le conteneur | aucun |
@@ -87,7 +91,7 @@ Projection publiable (§4.11) : le snapshot **sans `source`** et sans ses entré
 
 - Avec `corpus` : le snapshot validé est `snapshots/<corpus>.json`, et `read(path)` rend les octets de `corpora/<corpus>/<path>`.
 - Avec `snapshot` + `files` (au lieu de `corpus`) : le snapshot est donné inline, et `read(path)` rend les octets UTF-8 de `files[path]`. Ces octets correspondent au hash de l'entrée, sauf dans `validation/entry-hash-mismatch.json`, qui teste précisément l'écart. `files` contient tout ce que la validation a le droit de lire ; une lecture hors de `files` est un défaut d'implémentation (par exemple lire un fichier `placeholder`). Cette forme couvre les diagnostics qui ne dépendent que du snapshot (`snapshot-*`, `entry-*`) et le cas de collision de casse.
-- `roots` est toujours explicite, même quand c'est la racine par défaut.
+- `roots` est toujours explicite, même quand c'est la racine par défaut — **sauf** quand le corpus porte un `hyperfocale.json` *(v2.20)* : `roots` est alors absent, et l'implémentation tire ses racines du fichier, sans aucune racine configurée. Seule exception : `validation/security-roots-configured.json`, qui configure des racines par-dessus le fichier.
 
 ### `diff/<cas>.json`
 
@@ -103,8 +107,10 @@ Comparaison : `format`, `version`, `base`, `target` à l'identique ; `added`, `m
 
 ```json
 { "description": "…", "base": <snapshot | null>, "target": <snapshot>, "changeSet": <ContentChangeSet>,
-  "files": { "base": { "<chemin>": "<texte>" }, "target": { … } }, "policy": { … }, "expected": [ { "code", "severity", "path" } ] }
+  "files": { "base": { "<chemin>": "<texte>" }, "target": { … } }, "roots": [ { "path", "kind" } ], "policy": { … }, "expected": [ { "code", "severity", "path" } ] }
 ```
+
+`roots` *(v2.20, facultatif)* : les racines déclarées, celles du `hyperfocale.json` de `target`. Présent, il se passe à la garde et à la projection : `changeSet` est le diff de `base` vers `publishable(target)`, dossiers hors racines écartés.
 
 `changeSet` est le diff de `base` vers `publishable(target)`, fourni pour tester la garde indépendamment du diff (il est égal à ce que produit §4.7 ; sans original dans `target`, c'est le diff vers `target` lui-même). `read(côté, chemin)` rend les octets UTF-8 de `files[côté][chemin]` ; une lecture hors de `files` est un défaut d'implémentation. Ces octets correspondent au hash de l'entrée, sauf `series/divergente-2024/index.md` côté `base` dans `guard/private-fail-closed.json`, qui teste précisément l'écart. `policy` est toujours explicite : un seuil absent prend son défaut (§4.11, *v2.17*), si bien que les fixtures qui ne testent pas les défauts désactivent les seuils par `null` (`"maxFileBytes": null`…). `guard/defaults-*.json` testent les défauts, avec `policy: {}`. Comparaison des diagnostics : comme pour `validation/`.
 
@@ -131,7 +137,7 @@ Pour chaque chaîne de `input`, dans le même ordre :
 
 `valid` et `excluded` sont **indépendants** : un segment `..` rend un chemin invalide *et* exclu (il commence par un point). Un outil d'ingestion applique d'abord l'exclusion — l'entrée disparaît sans diagnostic —, puis la validité : un chemin non exclu et invalide produit `entry-path-invalid`. Dans un snapshot, une entrée DOIT être `valid` et non `excluded` (§4.5).
 
-`paths/responses.json` *(v2.18)* couvre le dossier réservé `_responses/` (§4.2) : exclu quand il est le **premier segment** du chemin, comparé après minuscule simple (`_Responses`, `_RESPONSES`) ; non exclu plus bas dans l'arborescence (`a/_responses/x`), ni pour un nom qui ne fait que commencer ainsi (`_responsesX`), ni pour un autre nom (`_sondages`).
+`paths/responses.json` *(v2.18)* couvre le dossier réservé `_responses/` (§4.2) : exclu quand il est le **premier segment** du chemin, comparé après minuscule simple (`_Responses`, `_RESPONSES`). Depuis la v2.20, plus bas dans l'arborescence (`a/_responses/x`) ou sous un autre nom (`_responsesX`, `_sondages`), il est exclu comme tout dossier en `_` ; `paths/folders.json` couvre cette règle et `node_modules`, `__MACOSX`.
 
 `collisions` : parmi les chemins de `expected` valides et non exclus, triés dans l'ordre canonique, chaque chemin qui suit le premier de son groupe de collision (égalité après NFC puis minuscule simple, §4.1), sans doublon, dans l'ordre canonique. C'est l'ensemble des chemins qui recevraient `entry-path-collision`.
 
@@ -148,8 +154,17 @@ Un provider filesystem se teste sur un arbre que **le test crée** : un dépôt 
 | Cas | Ce qu'il couvre |
 |---|---|
 | `symlink` | liens symboliques : jamais suivis, signalés par `entry-symlink` (§4.0) |
-| `responses` | dossier de retour *(v2.18)* : rien de ce qui se trouve sous `_responses/` à la racine n'est énuméré, casse comprise, sans diagnostic ; `series/…/_responses/` et `_responses-2025/` le sont (§4.2) |
+| `responses` | dossier de retour *(v2.18)* : rien de ce qui se trouve sous `_responses/` à la racine n'est énuméré, casse comprise, sans diagnostic ; `series/…/_responses/` et `_responses-2025/` ne le sont pas davantage depuis la v2.20 (§4.2) |
+| `folders` | dossiers non publiés *(v2.20)* : rien sous un dossier en `_`, `node_modules` ou `__MACOSX` ; un fichier `_note.md` est énuméré (§4.2) |
 | `icloud` | marqueur `.<nom>.icloud` *(v2.19)* : lu comme `<nom>` en `placeholder` avant les exclusions ; un chemin traduit exclu le reste ; `<nom>` présent l'emporte sur son marqueur (§4.8) |
+
+### `roots/<cas>.json`
+
+`file` est partout le **texte** du `hyperfocale.json` posé à la racine du corpus, `null` s'il est absent.
+
+- `declaration.json` — `cases: [ { "name", "file", "expected" } ]`. `expected.status` vaut `absent`, `invalid` (la lecture produit `roots-invalid`) ou `declared`, avec `roots` (`path`, `kind`) et `reserved`.
+- `outside.json` — `{ "file", "paths", "expected": { "flagged", "published" } }` : `flagged`, les fichiers index signalés `entry-outside-roots` ; `published`, les chemins que garde la projection publiable (§4.11).
+- `writing.json` — pour les outils qui **écrivent** ; une implémentation d'ingestion les ignore. `names: [ { "name", "reserved", "existing", "expected" } ]` : le nom de dossier créé pour le nom voulu. `locations: [ { "name", "file", "series", "sections", "expected" } ]` : `series` et `sections` sont les dossiers de séries et de rubriques existants ; `expected` vaut `{ "under": "<dossier>" }` (créer là), `{ "choose": [ … ] }` (demander laquelle), `{ "refused": true }` (ne rien créer) ou `{ "free": true }` (rien n'est imposé).
 
 ### `hashes/vectors.json`
 
@@ -189,6 +204,7 @@ Pour la même raison, aucun corpus ne contient deux noms égaux après repli de 
 | `entry-hash-mismatch` | `validation/entry-hash-mismatch.json` |
 | `slug-invalid` … `url-scheme-forbidden` | `validation/invalid-<code>.json` (corpus `invalid-<code>`), plus `validation/roots-default.json` — sauf `entry-symlink` |
 | `entry-symlink` | `providers/symlink.json` (diagnostic du provider à l'énumération, non de la validation d'un snapshot) |
+| `roots-invalid`, `entry-outside-roots`, `segment-invalid`, `index-name-invalid`, `conflicted-copy` *(v2.20)* | `validation/invalid-<code>.json` ; `validation/galleries.json` (corpus à racines sain), `validation/security-roots.json` et `validation/security-roots-configured.json` (contrôles de sécurité hors des racines jugées), `validation/conflicted-copy-folder.json`, `roots/declaration.json`, `roots/outside.json` |
 | `cover-not-image`, `attachment-not-found` vers un original | `validation/originals-references.json` (snapshot inline) ; `validation/originals.json` vérifie qu'un dossier de travail sain n'en produit aucun |
 | `hash-incomparable` | `diff/incomparable.json` |
 | NFC et casse d'une référence relative (§4.10, règles 9 et 10) | `validation/references-nfc-case.json` (snapshot inline, chemins non ASCII en `\uXXXX`) |
@@ -196,10 +212,10 @@ Pour la même raison, aucun corpus ne contient deux noms égaux après repli de 
 
 | Garde (§4.11) | Fixture |
 |---|---|
-| `guard-mass-deletion` | `guard/mass-deletion-series.json` (séries), `guard/mass-deletion-media.json` (ratio de médias) |
+| `guard-mass-deletion` | `guard/mass-deletion-series.json` (séries), `guard/mass-deletion-media.json` (ratio de médias), `guard/roots-deletion.json` (séries écartées par les racines, encore dans `target`) |
 | `guard-mass-move` | `guard/mass-move.json` |
 | `guard-private-exposed` | `guard/private-exposed.json`, `guard/private-fail-closed.json` (fail-closed côté `base` : octets divergents, `placeholder`, frontmatter illisible), `guard/private-type-changed.json` (`private` devenu chaîne, `yes`, entier ou clé `Private` dans `target`) |
-| `guard-snapshot-incomplete`, `guard-snapshot-empty`, `guard-oversize` | `guard/always-active.json` |
+| `guard-snapshot-incomplete`, `guard-snapshot-empty`, `guard-oversize` | `guard/always-active.json` ; `guard/roots-empty.json` (`guard-snapshot-empty` sur `publishable(target)`), `guard/roots-empty-pages.json` (tous les dossiers porteurs écartés, une page survit) |
 | `guard-originals-excluded` | `guard/originals.json` (`count` et `bytes` comparés ; `.RAF` au-delà de `maxFileBytes.media` sans `guard-oversize`, puisqu'ils ne sont pas publiés) |
 
 Chaque fixture de garde fixe sa `policy` : les seuils réels appartiennent au consommateur.
@@ -219,7 +235,7 @@ Chaque fixture de garde fixe sa `policy` : les seuils réels appartiennent au co
 | Exclusion par le chemin : racine seulement, casse ignorée | `paths/responses.json` |
 | Absent du snapshot d'un corpus qui en porte un, sans diagnostic | corpus `responses`, `snapshots/responses.json`, `validation/responses.json` |
 | Non énuméré par un provider filesystem | `providers/responses.json` |
-| Présent dans un snapshot : `entry-path-invalid` | `validation/responses-in-snapshot.json` |
+| Présent dans un snapshot : `entry-path-invalid` (comme tout dossier en `_`) | `validation/responses-in-snapshot.json` |
 
 Aucune famille de fixtures ne décrit un lot de changements d'un provider (§4.8) : qu'un lot ne portant que des chemins sous `_responses/` ne change rien découle de l'exclusion — ces chemins n'entrent dans aucun snapshot, donc deux listings pris avant et après une écriture de retour ont le même `id`, et leur diff est vide (`diff/idempotence.json`). Le document de réponse lui-même (`poll.json`, G.13) n'est validé par aucune fixture : la couche 4 ne le lit pas.
 

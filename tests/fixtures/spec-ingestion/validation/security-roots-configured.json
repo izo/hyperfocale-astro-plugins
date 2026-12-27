@@ -1,0 +1,91 @@
+{
+  "description": "Racines de validation configurées, `pages` comprise comme le font les sites : elles disent quel format est jugé (`title` de `pages/p/index.md`), elles ne bornent pas les contrôles de sécurité, et un `.md` de page qui n'est pas un index reste lu pour eux seuls.",
+  "corpus": "security-roots",
+  "roots": [
+    {
+      "path": "archives",
+      "dateRequired": true
+    },
+    {
+      "path": "pages",
+      "dateRequired": false
+    }
+  ],
+  "expected": [
+    {
+      "code": "index-mdx-forbidden",
+      "severity": "error",
+      "path": "egaree/index.mdx"
+    },
+    {
+      "code": "attachment-active-content",
+      "severity": "warning",
+      "path": "egaree/media/evil.svg"
+    },
+    {
+      "code": "url-scheme-forbidden",
+      "severity": "error",
+      "path": "news/galerie/images.json"
+    },
+    {
+      "code": "index-mdx-forbidden",
+      "severity": "error",
+      "path": "news/x/index.mdx"
+    },
+    {
+      "code": "attachment-active-content",
+      "severity": "warning",
+      "path": "news/x/media/evil.svg"
+    },
+    {
+      "code": "gps-precision-excessive",
+      "severity": "warning",
+      "path": "news/y/index.md"
+    },
+    {
+      "code": "private-key-suspect",
+      "severity": "warning",
+      "path": "news/y/index.md"
+    },
+    {
+      "code": "reference-unsafe",
+      "severity": "error",
+      "path": "news/y/index.md"
+    },
+    {
+      "code": "frontmatter-invalid",
+      "severity": "error",
+      "path": "news/z/index.md"
+    },
+    {
+      "code": "entry-outside-roots",
+      "severity": "warning",
+      "path": "oubliee/index.md"
+    },
+    {
+      "code": "url-scheme-forbidden",
+      "severity": "error",
+      "path": "pages/bio.md"
+    },
+    {
+      "code": "private-type-invalid",
+      "severity": "error",
+      "path": "pages/p/index.md"
+    },
+    {
+      "code": "title-missing",
+      "severity": "error",
+      "path": "pages/p/index.md"
+    },
+    {
+      "code": "url-scheme-forbidden",
+      "severity": "error",
+      "path": "pages/p/index.md"
+    },
+    {
+      "code": "private-type-invalid",
+      "severity": "error",
+      "path": "pages/p/media/index.md"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "description": "Copies de conflit, sans `hyperfocale.json` : `index 2.md`, `index.en 2.md` et le dossier `voyage 2/`. Ni `01 2.jpg` (média) ni `bretagne 2024/` (une année) n'en sont.",
+  "corpus": "invalid-conflicted-copy",
+  "roots": [
+    {
+      "path": "",
+      "dateRequired": true
+    }
+  ],
+  "expected": [
+    {
+      "code": "conflicted-copy",
+      "severity": "warning",
+      "path": "series/bretagne/index 2.md"
+    },
+    {
+      "code": "conflicted-copy",
+      "severity": "warning",
+      "path": "series/bretagne/index.en 2.md"
+    },
+    {
+      "code": "conflicted-copy",
+      "severity": "warning",
+      "path": "series/voyage 2"
+    }
+  ]
+}

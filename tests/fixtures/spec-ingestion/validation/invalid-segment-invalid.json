@@ -1,0 +1,16 @@
+{
+  "description": "Segments de rangement sous une racine `series` : `Mes Series` et `2024.ete` sortent de `[a-z0-9-]`. `annees--2000-` n'est pas un slug mais ne porte que ces caractères ; `Notes Perso` ne contient aucune série.",
+  "corpus": "invalid-segment-invalid",
+  "expected": [
+    {
+      "code": "segment-invalid",
+      "severity": "warning",
+      "path": "galleries/Mes Series"
+    },
+    {
+      "code": "segment-invalid",
+      "severity": "warning",
+      "path": "galleries/Mes Series/2024.ete"
+    }
+  ]
+}

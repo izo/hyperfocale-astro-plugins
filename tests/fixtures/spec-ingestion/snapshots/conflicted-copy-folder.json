@@ -1,0 +1,27 @@
+{
+  "format": "hyperfocale.snapshot",
+  "version": 1,
+  "id": "sha256:9463cd1ea636c86ef23e2d6906e150ee7be5bce519afd35ebcfa2959e33533cf",
+  "createdAt": "1970-01-01T00:00:00.000Z",
+  "complete": true,
+  "entries": [
+    {
+      "path": "series/voyage 2/index.md",
+      "kind": "content",
+      "size": 81,
+      "hashes": {
+        "dropbox": "30a3fb3f1332e37170c481184a3668263783aee68c885a0ce3808670dc06b875",
+        "sha256": "c527b34c0a73e6516606f693c48f09fbd1389cec7a3997273c37c69cc2535dd8"
+      }
+    },
+    {
+      "path": "series/voyage/index.md",
+      "kind": "content",
+      "size": 81,
+      "hashes": {
+        "dropbox": "30a3fb3f1332e37170c481184a3668263783aee68c885a0ce3808670dc06b875",
+        "sha256": "c527b34c0a73e6516606f693c48f09fbd1389cec7a3997273c37c69cc2535dd8"
+      }
+    }
+  ]
+}

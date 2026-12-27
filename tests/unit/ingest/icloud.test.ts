@@ -249,4 +249,17 @@ describe('iCloudDrivePath', () => {
   it.each(['', '.', '/etc', '~/x', '..', 'a/../b'])('refuse « %s »', (relative) => {
     expect(() => iCloudDrivePath(relative, '/Users/x')).toThrow(/chemin refusé/);
   });
+
+  it.each(['iCloud.app.exemple.cms', 'iCloud~app~exemple~cms'])('vise le dossier Documents du conteneur %s', (container) => {
+    expect(iCloudDrivePath('_content/site', '/Users/x', { container })).toBe(
+      '/Users/x/Library/Mobile Documents/iCloud~app~exemple~cms/Documents/_content/site',
+    );
+    expect(iCloudDrivePath('', '/Users/x', { container })).toBe(
+      '/Users/x/Library/Mobile Documents/iCloud~app~exemple~cms/Documents',
+    );
+  });
+
+  it.each(['', 'com~apple~CloudDocs', 'iCloud', 'iCloud~a/..', 'iCloud~..'])('refuse le conteneur « %s »', (container) => {
+    expect(() => iCloudDrivePath('a', '/Users/x', { container })).toThrow(/chemin refusé/);
+  });
 });

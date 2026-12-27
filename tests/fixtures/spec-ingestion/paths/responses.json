@@ -1,5 +1,5 @@
 {
-  "description": "Dossier r\u00e9serv\u00e9 `_responses/` (\u00a74.2, v2.18) : exclu par d\u00e9faut quand il est le PREMIER segment du chemin, c'est-\u00e0-dire \u00e0 la racine du corpus seulement. Le segment se compare apr\u00e8s minuscule simple (\u00a74.1) : `_Responses` et `_RESPONSES` sont exclus aussi. Un nom qui ne fait que commencer par `_responses` (`_responsesX`, `_responses-2025`), un `_responses` plus bas dans l'arborescence et tout autre nom (`_sondages`) ne sont pas exclus. Jamais une erreur.",
+  "description": "Dossier réservé `_responses/` (§4.2, v2.18) : exclu quand il est le PREMIER segment du chemin, comparé après minuscule simple (§4.1). Depuis la v2.20, tout dossier en `_` est exclu à toute profondeur : `_responsesX/`, `_responses-2025/`, `a/_responses/`, `series/_responses/` et `_sondages/` le sont aussi. Seul `responses/`, sans `_`, ne l'est pas. Jamais une erreur.",
   "input": [
     "_responses/series/mariage-2026/poll.json",
     "_responses/series/mariage-2026/poll.md",
@@ -62,14 +62,14 @@
     {
       "path": "_responsesX/x",
       "valid": true,
-      "kind": "other",
-      "excluded": false
+      "kind": null,
+      "excluded": true
     },
     {
       "path": "_responses-2025/series/mariage-2026/poll.json",
       "valid": true,
-      "kind": "other",
-      "excluded": false
+      "kind": null,
+      "excluded": true
     },
     {
       "path": "responses/poll.json",
@@ -80,26 +80,26 @@
     {
       "path": "a/_responses/x",
       "valid": true,
-      "kind": "other",
-      "excluded": false
+      "kind": null,
+      "excluded": true
     },
     {
       "path": "series/mariage-2026/_responses/poll.json",
       "valid": true,
-      "kind": "other",
-      "excluded": false
+      "kind": null,
+      "excluded": true
     },
     {
       "path": "series/_responses/index.md",
       "valid": true,
-      "kind": "content",
-      "excluded": false
+      "kind": null,
+      "excluded": true
     },
     {
       "path": "_sondages/mariage-2026.md",
       "valid": true,
-      "kind": "content",
-      "excluded": false
+      "kind": null,
+      "excluded": true
     }
   ],
   "collisions": []

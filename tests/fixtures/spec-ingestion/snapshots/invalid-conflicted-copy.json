@@ -1,0 +1,72 @@
+{
+  "format": "hyperfocale.snapshot",
+  "version": 1,
+  "id": "sha256:165f94d0809c038dbf034571ab79fe8fdcc534e10e55ff5d0a8158fc36d6ea3c",
+  "createdAt": "1970-01-01T00:00:00.000Z",
+  "complete": true,
+  "entries": [
+    {
+      "path": "series/bretagne 2024/notes.txt",
+      "kind": "other",
+      "size": 31,
+      "hashes": {
+        "dropbox": "598e1da2968c16b828726472d70462a0db79a7fe813ff0a86090c297c41d157e",
+        "sha256": "297c65f18a7e8eed2771908c8037faaa8cdb9dbd758aa2cae6af3c6208895dbf"
+      }
+    },
+    {
+      "path": "series/bretagne/index 2.md",
+      "kind": "content",
+      "size": 35,
+      "hashes": {
+        "dropbox": "276f08b070b42702dd4b20fbcb6e0de8ead3f486fcd85d2366f2c19bbd3805dc",
+        "sha256": "edbfdfec900b33999dc8609c4480b8bc7c1e405b670f19490437a68960a0ef55"
+      }
+    },
+    {
+      "path": "series/bretagne/index.en 2.md",
+      "kind": "content",
+      "size": 35,
+      "hashes": {
+        "dropbox": "0a70f3689c3ea50fb2a5251db3e89e0172b7232be78598b6f44f8ae6fc418c7e",
+        "sha256": "3a68661b4cc2617683027cde90071b461e192a31aec915f2af1933baf1a81e62"
+      }
+    },
+    {
+      "path": "series/bretagne/index.md",
+      "kind": "content",
+      "size": 83,
+      "hashes": {
+        "dropbox": "243bb0e56c24e6ce1405e802a10abd8bae723f6e1146d2a7559384e18c6122d4",
+        "sha256": "9d60583ba4090c6afefe152e34f5da4e6e1e4bd41357d99db77e9edad250f011"
+      }
+    },
+    {
+      "path": "series/bretagne/media/01 2.jpg",
+      "kind": "media",
+      "size": 31,
+      "hashes": {
+        "dropbox": "2a0a0dc75c97a9c9a7ffae0cd969fcf73c032d93956b44461d3008312d74d352",
+        "sha256": "8e0e9d3813475ae783dc19062f9e56dcbb725def68b4235fe82851ac5a22ea10"
+      }
+    },
+    {
+      "path": "series/bretagne/media/01.jpg",
+      "kind": "media",
+      "size": 29,
+      "hashes": {
+        "dropbox": "8995b03d5e457284b0be78a8db6a177955b7ccf3f1341236cd8a8a9fbf233da1",
+        "sha256": "fc23b16b272e66dd5bf911df3d1366445fc153717ed5a0e0186f051aece415ab"
+      }
+    },
+    {
+      "path": "series/voyage 2/notes.txt",
+      "kind": "other",
+      "size": 26,
+      "hashes": {
+        "dropbox": "872decee8fdbdd15ec2264330766e9ed94fb90eeba52815c59cd5b76e4527491",
+        "sha256": "dfbaa2b744bd256de00507b21152969c7411d6d26af0bb559820527ebb0df4fc"
+      }
+    }
+  ]
+}

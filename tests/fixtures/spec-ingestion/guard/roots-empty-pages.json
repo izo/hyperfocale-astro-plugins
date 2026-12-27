@@ -1,0 +1,108 @@
+{
+  "description": "Toutes les séries écartées par les racines, mais une page survit : `publishable(target)` a encore un contenu, et plus aucun dossier porteur → guard-snapshot-empty.",
+  "roots": [
+    {
+      "path": "archives",
+      "kind": "series"
+    },
+    {
+      "path": "pages",
+      "kind": "pages"
+    }
+  ],
+  "base": null,
+  "target": {
+    "format": "hyperfocale.snapshot",
+    "version": 1,
+    "id": "sha256:debaac35aaac6341330943f8724b395352f6047b9578b6615555bec9603d5282",
+    "createdAt": "1970-01-01T00:00:00.000Z",
+    "complete": true,
+    "entries": [
+      {
+        "path": "hyperfocale.json",
+        "kind": "other",
+        "size": 156,
+        "hashes": {
+          "dropbox": "8739c0baf8d1b080c5a446b1727fb197511b875d494a1b058de63ff83341d222",
+          "sha256": "4f339b520824776c9f619717eed7077a9019e6d6fcb7ff50ce1a6021aa9f30fb"
+        }
+      },
+      {
+        "path": "pages/bio.md",
+        "kind": "content",
+        "size": 61,
+        "hashes": {
+          "dropbox": "dc4ac1a3b0507e5bc15fc9fc12ca1d7ff54f022417849458462041d811d5ce1e",
+          "sha256": "c2a453b32ab9ed43bea2e6d43bb23f1a3ca61a731722bc384a21578860ab37cf"
+        }
+      },
+      {
+        "path": "portfolio/b-2024/index.md",
+        "kind": "content",
+        "size": 83,
+        "hashes": {
+          "dropbox": "4ec6eb92431742945b80e3082b2fd44547d6e3f402a4bd70bc6be39ddf6c148b",
+          "sha256": "ddd10a7bf6eded67ac0b62dd508432ff2b8f467209ff6a1a6e6d5b8230063a86"
+        }
+      },
+      {
+        "path": "portfolio/b-2024/media/01.jpg",
+        "kind": "media",
+        "size": 30,
+        "hashes": {
+          "dropbox": "9143b097935d7fd404dec412b61d317c1a0d44c3c429a655cb54bee4ce080090",
+          "sha256": "86b68e95665022f36e31762c838c2dc20efe693d45bf50c93e608bc4710f2696"
+        }
+      }
+    ]
+  },
+  "changeSet": {
+    "format": "hyperfocale.changeset",
+    "version": 1,
+    "base": null,
+    "target": "sha256:30b7cd073d467c803453237e78829038326afa05dd21e2fab56c3233c42773c3",
+    "added": [
+      {
+        "path": "hyperfocale.json",
+        "kind": "other",
+        "size": 156,
+        "hashes": {
+          "dropbox": "8739c0baf8d1b080c5a446b1727fb197511b875d494a1b058de63ff83341d222",
+          "sha256": "4f339b520824776c9f619717eed7077a9019e6d6fcb7ff50ce1a6021aa9f30fb"
+        }
+      },
+      {
+        "path": "pages/bio.md",
+        "kind": "content",
+        "size": 61,
+        "hashes": {
+          "dropbox": "dc4ac1a3b0507e5bc15fc9fc12ca1d7ff54f022417849458462041d811d5ce1e",
+          "sha256": "c2a453b32ab9ed43bea2e6d43bb23f1a3ca61a731722bc384a21578860ab37cf"
+        }
+      }
+    ],
+    "modified": [],
+    "deleted": [],
+    "moved": [],
+    "diagnostics": []
+  },
+  "files": {
+    "base": {},
+    "target": {
+      "hyperfocale.json": "{\n  \"version\": 1,\n  \"roots\": [\n    {\n      \"path\": \"archives\",\n      \"kind\": \"series\"\n    },\n    {\n      \"path\": \"pages\",\n      \"kind\": \"pages\"\n    }\n  ]\n}\n"
+    }
+  },
+  "policy": {
+    "maxDeletedSeries": null,
+    "maxDeletedMediaRatio": null,
+    "maxMovedSeries": null,
+    "maxFileBytes": null
+  },
+  "expected": [
+    {
+      "code": "guard-snapshot-empty",
+      "severity": "error",
+      "path": ""
+    }
+  ]
+}

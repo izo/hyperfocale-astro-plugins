@@ -1,5 +1,6 @@
 import { computeSnapshotId } from './hash.js';
-import { collisionKey, compareCanonical, dirname, isOriginalEntry } from './paths.js';
+import { collisionKey, compareCanonical, dirname, isIndexFile, isOriginalEntry, isWithin } from './paths.js';
+import { indexFolders } from './series.js';
 import { ENTRY_KINDS } from './types.js';
 import type {
   ContentSnapshot,
@@ -243,6 +244,21 @@ export function countKind(entries: readonly SnapshotEntry[], kind: EntryKind): n
   return entries.reduce((n, entry) => (entry.kind === kind ? n + 1 : n), 0);
 }
 
+/** Prédicat des entrées d'un dossier porteur hors de toute racine (§1.13). */
+export function outsideRoots(
+  entries: readonly SnapshotEntry[],
+  roots: ReadonlyArray<{ readonly path: string }>,
+): (path: string) => boolean {
+  const inRoots = (path: string) => roots.some((root) => isWithin(path, root.path));
+  const outside = [...indexFolders(entries).keys()].filter((folder) => !inRoots(folder));
+  // Un index à la racine du corpus n'emporte que les siens : pas tout le corpus.
+  const owned = (path: string, folder: string) =>
+    folder !== ''
+      ? isWithin(path, folder)
+      : path.startsWith('media/') || path === 'images.json' || (!path.includes('/') && isIndexFile(path));
+  return (path) => !inRoots(path) && outside.some((folder) => owned(path, folder));
+}
+
 /**
  * Projection publiable (§4.11) : le snapshot à l'identique — format, version,
  * `createdAt`, `complete`, champs inconnus, `identity` des entrées — sans
@@ -251,14 +267,23 @@ export function countKind(entries: readonly SnapshotEntry[], kind: EntryKind): n
  * (§4.6). Un snapshot sans original garde son `id`, `source` étant hors `id`.
  * Le snapshot reçu n'est pas modifié.
  *
+ * Avec `roots` (§1.13 : celles de `hyperfocale.json`, ou le défaut du site), un
+ * dossier porteur hors de toute racine ne se publie pas non plus
+ * (`entry-outside-roots`) : ses fichiers sortent de la projection, sauf ceux
+ * qu'une racine contient. Les autres fichiers hors racines restent.
+ *
  * Ce qui se publie est `publishable(target)` : le diff de publication et la
  * garde partent de cette projection, la validation porte sur `target` brut.
  * `identity` reste, car le diff en a besoin ; un consommateur qui versionne le
  * snapshot publié dans un dépôt public la retire de son exemplaire (§4.0).
  */
-export async function publishable(snapshot: ContentSnapshot): Promise<ContentSnapshot> {
+export async function publishable(
+  snapshot: ContentSnapshot,
+  options: { readonly roots?: ReadonlyArray<{ readonly path: string }> } = {},
+): Promise<ContentSnapshot> {
   const { source: _source, ...projection } = snapshot;
-  const entries = snapshot.entries.filter((entry) => !isOriginalEntry(entry));
+  const outside = options.roots === undefined ? () => false : outsideRoots(snapshot.entries, options.roots);
+  const entries = snapshot.entries.filter((entry) => !isOriginalEntry(entry) && !outside(entry.path));
   if (entries.length === snapshot.entries.length) return projection;
   return { ...projection, id: await computeSnapshotId(entries), entries };
 }

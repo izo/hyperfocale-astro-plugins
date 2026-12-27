@@ -166,6 +166,9 @@ export function isWithin(path: string, dir: string): boolean {
  */
 export type ExclusionRule = string | RegExp | ((path: string) => boolean);
 
+// Dossiers jamais lus (§4.2), en plus de tout dossier commençant par `_`.
+const NEVER_READ_FOLDERS = new Set(['node_modules', '__MACOSX']);
+
 // Basenames exclus d'office (§4.2). `Icon\r` est l'icône de dossier personnalisée
 // de macOS : son nom se termine réellement par un retour chariot.
 const EXCLUDED_BASENAMES = new Set(['Thumbs.db', 'desktop.ini', 'Icon\r']);
@@ -192,8 +195,10 @@ export function isResponsePath(path: string): boolean {
  * Le chemin est-il exclu de tout snapshot (§4.2) ?
  *
  * Exclu d'office : un segment qui commence par `.` (`.DS_Store`, `.git/`,
- * `._x.jpg`), et les basenames `Thumbs.db`, `desktop.ini`, `Icon\r`. Une
- * exclusion n'est jamais une erreur : le fichier n'existe simplement pas pour
+ * `._x.jpg`), tout **dossier** commençant par `_` à toute profondeur
+ * (`_todo/`, `_modele-serie/` — un fichier `_DSC0001.jpg`, lui, reste),
+ * `node_modules/`, `__MACOSX/`, et les basenames `Thumbs.db`, `desktop.ini`,
+ * `Icon\r`. Une exclusion n'est jamais une erreur : le fichier n'existe simplement pas pour
  * le contrat.
  *
  * Un chemin terminé par `/` désigne un dossier : c'est ainsi qu'un provider
@@ -206,6 +211,7 @@ export function isExcluded(path: string, rules: readonly ExclusionRule[] = []): 
   if (segments.some((segment) => segment.startsWith('.'))) return true;
   if (EXCLUDED_BASENAMES.has(segments[segments.length - 1] as string)) return true;
   if (isResponsePath(path)) return true;
+  if (folders.some((segment) => segment.startsWith('_') || NEVER_READ_FOLDERS.has(segment))) return true;
 
   for (const rule of rules) {
     if (typeof rule === 'function') {

@@ -1,0 +1,279 @@
+{
+  "description": "Un `hyperfocale.json` qui oublie `portfolio/` : les deux séries restent dans `target` mais sortent de `publishable(target)`. Elles se comptent comme supprimées, seuil maxDeletedSeries: 1 → guard-mass-deletion.",
+  "roots": [
+    {
+      "path": "archives",
+      "kind": "series"
+    }
+  ],
+  "base": {
+    "format": "hyperfocale.snapshot",
+    "version": 1,
+    "id": "sha256:cd30dd1755b79926c10a385e58d8b4714e6582f17469cbe9d175716c314d2cff",
+    "createdAt": "1970-01-01T00:00:00.000Z",
+    "complete": true,
+    "entries": [
+      {
+        "path": "archives/a-2024/index.md",
+        "kind": "content",
+        "size": 83,
+        "hashes": {
+          "dropbox": "88d51a9fec66f06544d3440766264172959d21b4b223c49be90022b32621ffc9",
+          "sha256": "19dd6da6d04c8974bc40634d36249dc35fa7000140ecbf3ddb0f9fb684dcb295"
+        }
+      },
+      {
+        "path": "archives/a-2024/media/01.jpg",
+        "kind": "media",
+        "size": 29,
+        "hashes": {
+          "dropbox": "4f4bf268edaad3a1c7a816ed433844592a1042b1657e6183039a0fb1e4441dee",
+          "sha256": "f5e44ecdc706624be2df664cfa6c295755ed58b41440e27994d91f14e5c8ae37"
+        }
+      },
+      {
+        "path": "archives/a-2024/media/02.jpg",
+        "kind": "media",
+        "size": 29,
+        "hashes": {
+          "dropbox": "b60c39f42f97f108633f3228425d72bb9639d97e7d56d5be442cea48bba230d8",
+          "sha256": "7efbfc48c8f7829e2782b6a1070d5e917b39e6ceae869a35567fd4fcb76c0ce5"
+        }
+      },
+      {
+        "path": "archives/a-2024/media/03.jpg",
+        "kind": "media",
+        "size": 29,
+        "hashes": {
+          "dropbox": "e3f41f51c0ca0a75fa227c1b39808fc00a0b525e23ef05b61e11f58ecff4991b",
+          "sha256": "2654160d6f02b9924e597a3d5dcbf7da992f4b867fbb9055421a1dbdeaad6549"
+        }
+      },
+      {
+        "path": "archives/a-2024/media/04.jpg",
+        "kind": "media",
+        "size": 29,
+        "hashes": {
+          "dropbox": "287bfb8349145b530243bfc4cdeab1311a054b39058a5d0a2d6d6f9899a00e1c",
+          "sha256": "14f32f81c10fbcddd17b853d5ed9156458ff6d4bc9c08a272d523c860d33bd3e"
+        }
+      },
+      {
+        "path": "portfolio/b-2024/index.md",
+        "kind": "content",
+        "size": 83,
+        "hashes": {
+          "dropbox": "4ec6eb92431742945b80e3082b2fd44547d6e3f402a4bd70bc6be39ddf6c148b",
+          "sha256": "ddd10a7bf6eded67ac0b62dd508432ff2b8f467209ff6a1a6e6d5b8230063a86"
+        }
+      },
+      {
+        "path": "portfolio/b-2024/media/01.jpg",
+        "kind": "media",
+        "size": 30,
+        "hashes": {
+          "dropbox": "9143b097935d7fd404dec412b61d317c1a0d44c3c429a655cb54bee4ce080090",
+          "sha256": "86b68e95665022f36e31762c838c2dc20efe693d45bf50c93e608bc4710f2696"
+        }
+      },
+      {
+        "path": "portfolio/c-2024/index.md",
+        "kind": "content",
+        "size": 83,
+        "hashes": {
+          "dropbox": "66cee7360d36c71df5fca62579648f3e8088734e0d33cc03393a9c76467e80b1",
+          "sha256": "128f5b842c461872a82c2000a495561187f32052ac4b49836065ebb82758331e"
+        }
+      },
+      {
+        "path": "portfolio/c-2024/media/01.jpg",
+        "kind": "media",
+        "size": 30,
+        "hashes": {
+          "dropbox": "171e1c6bafd787ac9135143d8e7b3c41088e693bea9307197a527c30196a9d5e",
+          "sha256": "ee1e7ef1d6bdfd9552210d0b1aa85e42d9d3d2071aa8ffbb3157dde83b355969"
+        }
+      }
+    ]
+  },
+  "target": {
+    "format": "hyperfocale.snapshot",
+    "version": 1,
+    "id": "sha256:98dc11a9ef19851cbf1c49d8577d532cf03aee35e49ec7de15e60eee988284c4",
+    "createdAt": "1970-01-01T00:00:00.000Z",
+    "complete": true,
+    "entries": [
+      {
+        "path": "archives/a-2024/index.md",
+        "kind": "content",
+        "size": 83,
+        "hashes": {
+          "dropbox": "88d51a9fec66f06544d3440766264172959d21b4b223c49be90022b32621ffc9",
+          "sha256": "19dd6da6d04c8974bc40634d36249dc35fa7000140ecbf3ddb0f9fb684dcb295"
+        }
+      },
+      {
+        "path": "archives/a-2024/media/01.jpg",
+        "kind": "media",
+        "size": 29,
+        "hashes": {
+          "dropbox": "4f4bf268edaad3a1c7a816ed433844592a1042b1657e6183039a0fb1e4441dee",
+          "sha256": "f5e44ecdc706624be2df664cfa6c295755ed58b41440e27994d91f14e5c8ae37"
+        }
+      },
+      {
+        "path": "archives/a-2024/media/02.jpg",
+        "kind": "media",
+        "size": 29,
+        "hashes": {
+          "dropbox": "b60c39f42f97f108633f3228425d72bb9639d97e7d56d5be442cea48bba230d8",
+          "sha256": "7efbfc48c8f7829e2782b6a1070d5e917b39e6ceae869a35567fd4fcb76c0ce5"
+        }
+      },
+      {
+        "path": "archives/a-2024/media/03.jpg",
+        "kind": "media",
+        "size": 29,
+        "hashes": {
+          "dropbox": "e3f41f51c0ca0a75fa227c1b39808fc00a0b525e23ef05b61e11f58ecff4991b",
+          "sha256": "2654160d6f02b9924e597a3d5dcbf7da992f4b867fbb9055421a1dbdeaad6549"
+        }
+      },
+      {
+        "path": "archives/a-2024/media/04.jpg",
+        "kind": "media",
+        "size": 29,
+        "hashes": {
+          "dropbox": "287bfb8349145b530243bfc4cdeab1311a054b39058a5d0a2d6d6f9899a00e1c",
+          "sha256": "14f32f81c10fbcddd17b853d5ed9156458ff6d4bc9c08a272d523c860d33bd3e"
+        }
+      },
+      {
+        "path": "hyperfocale.json",
+        "kind": "other",
+        "size": 98,
+        "hashes": {
+          "dropbox": "999132674706c7ddba56b1c6a3d92aef5bedfcecca9a21fed5084b996e6f3dfc",
+          "sha256": "6a6d13016bfc6c19e384f22f430b96e515610c111e278a2b84817b6079ee7b81"
+        }
+      },
+      {
+        "path": "portfolio/b-2024/index.md",
+        "kind": "content",
+        "size": 83,
+        "hashes": {
+          "dropbox": "4ec6eb92431742945b80e3082b2fd44547d6e3f402a4bd70bc6be39ddf6c148b",
+          "sha256": "ddd10a7bf6eded67ac0b62dd508432ff2b8f467209ff6a1a6e6d5b8230063a86"
+        }
+      },
+      {
+        "path": "portfolio/b-2024/media/01.jpg",
+        "kind": "media",
+        "size": 30,
+        "hashes": {
+          "dropbox": "9143b097935d7fd404dec412b61d317c1a0d44c3c429a655cb54bee4ce080090",
+          "sha256": "86b68e95665022f36e31762c838c2dc20efe693d45bf50c93e608bc4710f2696"
+        }
+      },
+      {
+        "path": "portfolio/c-2024/index.md",
+        "kind": "content",
+        "size": 83,
+        "hashes": {
+          "dropbox": "66cee7360d36c71df5fca62579648f3e8088734e0d33cc03393a9c76467e80b1",
+          "sha256": "128f5b842c461872a82c2000a495561187f32052ac4b49836065ebb82758331e"
+        }
+      },
+      {
+        "path": "portfolio/c-2024/media/01.jpg",
+        "kind": "media",
+        "size": 30,
+        "hashes": {
+          "dropbox": "171e1c6bafd787ac9135143d8e7b3c41088e693bea9307197a527c30196a9d5e",
+          "sha256": "ee1e7ef1d6bdfd9552210d0b1aa85e42d9d3d2071aa8ffbb3157dde83b355969"
+        }
+      }
+    ]
+  },
+  "changeSet": {
+    "format": "hyperfocale.changeset",
+    "version": 1,
+    "base": "sha256:cd30dd1755b79926c10a385e58d8b4714e6582f17469cbe9d175716c314d2cff",
+    "target": "sha256:b01f7edfba48e350962293fec0a8352f4f7ac89e8327f522b56b1f3977249dac",
+    "added": [
+      {
+        "path": "hyperfocale.json",
+        "kind": "other",
+        "size": 98,
+        "hashes": {
+          "dropbox": "999132674706c7ddba56b1c6a3d92aef5bedfcecca9a21fed5084b996e6f3dfc",
+          "sha256": "6a6d13016bfc6c19e384f22f430b96e515610c111e278a2b84817b6079ee7b81"
+        }
+      }
+    ],
+    "modified": [],
+    "deleted": [
+      {
+        "path": "portfolio/b-2024/index.md",
+        "kind": "content",
+        "size": 83,
+        "hashes": {
+          "dropbox": "4ec6eb92431742945b80e3082b2fd44547d6e3f402a4bd70bc6be39ddf6c148b",
+          "sha256": "ddd10a7bf6eded67ac0b62dd508432ff2b8f467209ff6a1a6e6d5b8230063a86"
+        }
+      },
+      {
+        "path": "portfolio/b-2024/media/01.jpg",
+        "kind": "media",
+        "size": 30,
+        "hashes": {
+          "dropbox": "9143b097935d7fd404dec412b61d317c1a0d44c3c429a655cb54bee4ce080090",
+          "sha256": "86b68e95665022f36e31762c838c2dc20efe693d45bf50c93e608bc4710f2696"
+        }
+      },
+      {
+        "path": "portfolio/c-2024/index.md",
+        "kind": "content",
+        "size": 83,
+        "hashes": {
+          "dropbox": "66cee7360d36c71df5fca62579648f3e8088734e0d33cc03393a9c76467e80b1",
+          "sha256": "128f5b842c461872a82c2000a495561187f32052ac4b49836065ebb82758331e"
+        }
+      },
+      {
+        "path": "portfolio/c-2024/media/01.jpg",
+        "kind": "media",
+        "size": 30,
+        "hashes": {
+          "dropbox": "171e1c6bafd787ac9135143d8e7b3c41088e693bea9307197a527c30196a9d5e",
+          "sha256": "ee1e7ef1d6bdfd9552210d0b1aa85e42d9d3d2071aa8ffbb3157dde83b355969"
+        }
+      }
+    ],
+    "moved": [],
+    "diagnostics": []
+  },
+  "files": {
+    "base": {
+      "archives/a-2024/index.md": "---\ntitle: \"Série A\"\ndate: 2024-06-15\n---\n\nTexte libre affiché avant la galerie.\n",
+      "portfolio/b-2024/index.md": "---\ntitle: \"Série B\"\ndate: 2024-06-15\n---\n\nTexte libre affiché avant la galerie.\n",
+      "portfolio/c-2024/index.md": "---\ntitle: \"Série C\"\ndate: 2024-06-15\n---\n\nTexte libre affiché avant la galerie.\n"
+    },
+    "target": {
+      "hyperfocale.json": "{\n  \"version\": 1,\n  \"roots\": [\n    {\n      \"path\": \"archives\",\n      \"kind\": \"series\"\n    }\n  ]\n}\n"
+    }
+  },
+  "policy": {
+    "maxDeletedSeries": 1,
+    "maxDeletedMediaRatio": null,
+    "maxMovedSeries": null,
+    "maxFileBytes": null
+  },
+  "expected": [
+    {
+      "code": "guard-mass-deletion",
+      "severity": "error",
+      "path": ""
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "description": "Dossiers non publiés (§4.2, v2.20) : un dossier dont le nom commence par `_`, à toute profondeur, et les dossiers `node_modules` et `__MACOSX` (nom exact). La règle porte sur les dossiers : un fichier `_note.md`, un média `_01.jpg` ou un fichier nommé `node_modules` ne sont pas exclus. `hyperfocale.json` est une entrée `other` ordinaire.",
+  "input": [
+    "_todo/index.md",
+    "_modele-serie/media/01.jpg",
+    "series/_brouillon/index.md",
+    "series/bretagne-2024/_selection/01.jpg",
+    "series/bretagne-2024/media/_01.jpg",
+    "series/_note.md",
+    "_note.md",
+    "series/bretagne_2024/index.md",
+    "node_modules/paquet/index.md",
+    "series/node_modules/x.js",
+    "__MACOSX/series/01.jpg",
+    "series/__MACOSX/01.jpg",
+    "series/Node_Modules/x.js",
+    "series/node_modules",
+    "hyperfocale.json"
+  ],
+  "expected": [
+    {
+      "path": "_todo/index.md",
+      "valid": true,
+      "kind": null,
+      "excluded": true
+    },
+    {
+      "path": "_modele-serie/media/01.jpg",
+      "valid": true,
+      "kind": null,
+      "excluded": true
+    },
+    {
+      "path": "series/_brouillon/index.md",
+      "valid": true,
+      "kind": null,
+      "excluded": true
+    },
+    {
+      "path": "series/bretagne-2024/_selection/01.jpg",
+      "valid": true,
+      "kind": null,
+      "excluded": true
+    },
+    {
+      "path": "series/bretagne-2024/media/_01.jpg",
+      "valid": true,
+      "kind": "media",
+      "excluded": false
+    },
+    {
+      "path": "series/_note.md",
+      "valid": true,
+      "kind": "content",
+      "excluded": false
+    },
+    {
+      "path": "_note.md",
+      "valid": true,
+      "kind": "content",
+      "excluded": false
+    },
+    {
+      "path": "series/bretagne_2024/index.md",
+      "valid": true,
+      "kind": "content",
+      "excluded": false
+    },
+    {
+      "path": "node_modules/paquet/index.md",
+      "valid": true,
+      "kind": null,
+      "excluded": true
+    },
+    {
+      "path": "series/node_modules/x.js",
+      "valid": true,
+      "kind": null,
+      "excluded": true
+    },
+    {
+      "path": "__MACOSX/series/01.jpg",
+      "valid": true,
+      "kind": null,
+      "excluded": true
+    },
+    {
+      "path": "series/__MACOSX/01.jpg",
+      "valid": true,
+      "kind": null,
+      "excluded": true
+    },
+    {
+      "path": "series/Node_Modules/x.js",
+      "valid": true,
+      "kind": "other",
+      "excluded": false
+    },
+    {
+      "path": "series/node_modules",
+      "valid": true,
+      "kind": "other",
+      "excluded": false
+    },
+    {
+      "path": "hyperfocale.json",
+      "valid": true,
+      "kind": "other",
+      "excluded": false
+    }
+  ],
+  "collisions": []
+}

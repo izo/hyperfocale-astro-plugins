@@ -142,6 +142,39 @@ describe('seriesLoader — découverte (§1.2)', () => {
   });
 });
 
+describe('seriesLoader — jamais publiés et non téléchargés (§4.2, §4.8)', () => {
+  const SERIE = '---\ntitle: T\ndate: 2024-01-01\n---\n';
+
+  it('ne lit aucun dossier en `_`, ni node_modules, ni __MACOSX, à toute profondeur', async () => {
+    const dir = corpus({
+      'a/index.md': SERIE,
+      '_hors-site/x/index.md': 'sans frontmatter',
+      'a/_drafts/index.md': 'sans frontmatter',
+      'node_modules/p/index.md': 'sans frontmatter',
+      '__MACOSX/a/index.md': 'sans frontmatter',
+    });
+    const ctx = makeContext(dir);
+    await seriesLoader({ base: dir }).load(ctx.context);
+    expect([...ctx.entries.keys()]).toEqual(['a']);
+  });
+
+  it('signale les index restés dans iCloud au lieu de les omettre en silence', async () => {
+    const dir = corpus({
+      'a/index.md': SERIE,
+      'a/.index.en.md.icloud': 'stub',
+      'b/.index.md.icloud': 'stub',
+      'c/index.md': SERIE,
+      'c/.index.md.icloud': 'stub',
+      '_x/.index.md.icloud': 'stub',
+    });
+    const ctx = makeContext(dir);
+    await seriesLoader({ base: dir, locale: 'en' }).load(ctx.context);
+    expect([...ctx.entries.keys()]).toEqual(['a', 'c']);
+    expect(ctx.logger.warn).toHaveBeenCalledOnce();
+    expect(ctx.logger.warn).toHaveBeenCalledWith(expect.stringMatching(/2 fichier\(s\) : a\/index\.en\.md, b\/index\.md$/));
+  });
+});
+
 describe('seriesLoader — repli de locale (Annexe F, stratégie 2)', () => {
   const title = async (options: Omit<SeriesLoaderOptions, 'base'>) =>
     (await load('i18n', options)).entries.get('series/bretagne-2024')?.data.title;
@@ -552,7 +585,7 @@ function indexFolders(root: string, rel = ''): string[] {
   const names = readdirSync(dir);
   const here = names.includes('index.md') ? [rel] : [];
   const below = names
-    .filter((n) => n !== 'media' && !n.startsWith('.') && statSync(join(dir, n)).isDirectory())
+    .filter((n) => n !== 'media' && !n.startsWith('.') && !n.startsWith('_') && statSync(join(dir, n)).isDirectory())
     .flatMap((n) => indexFolders(root, rel === '' ? n : `${rel}/${n}`));
   return [...here, ...below];
 }
@@ -560,7 +593,7 @@ function indexFolders(root: string, rel = ''): string[] {
 const CORPORA = readdirSync(join(FIXTURES, 'corpora')).filter((n) => statSync(join(FIXTURES, 'corpora', n)).isDirectory()).sort();
 
 /** Corpus dont un fichier index a un YAML illisible : le loader refuse de les lire. */
-const UNREADABLE = ['edge-duplicate-key', 'invalid-frontmatter-invalid'];
+const UNREADABLE = ['edge-duplicate-key', 'invalid-frontmatter-invalid', 'security-roots'];
 
 describe('seriesLoader — rejeu des corpus de la spec (#135)', () => {
   it.each(CORPORA)('%s : exclude retire exactement les `type: section`, que prepare ne voit jamais', async (name) => {

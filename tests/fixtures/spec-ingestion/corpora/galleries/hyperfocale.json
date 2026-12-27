@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "roots": [
+    {
+      "path": "galleries",
+      "kind": "series"
+    },
+    {
+      "path": "pages",
+      "kind": "pages"
+    },
+    {
+      "path": "news",
+      "kind": "other"
+    }
+  ],
+  "reserved": [
+    "bio",
+    "contact"
+  ],
+  "x-note": "clé inconnue, ignorée"
+}
