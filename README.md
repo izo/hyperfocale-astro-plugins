@@ -17,7 +17,7 @@ Plugin d'intégration **Astro 7** pour sites de photographie. Ajoute en une lign
 
 - **Zéro config requise** — une ligne dans `astro.config.mjs` suffit
 - **CLI `init`** — crée ou met à jour `src/content.config.ts` automatiquement
-- **Ingestion** — snapshot, diff, validation et providers filesystem, Dropbox et WebDAV (`/ingest`, spec couche 4) : le provider alimente un dossier, le Content Layer lit ce dossier
+- **Ingestion** — snapshot, diff, validation et providers filesystem, iCloud Drive, Dropbox et WebDAV (`/ingest`, spec couche 4) : le provider alimente un dossier, le Content Layer lit ce dossier
 - **Routes injectées** — `/series/`, `/series/[slug]/`, pagination native
 - **9 composants prêts** — `SeriesCard`, `SeriesList`, `SeriesGallery`, `SeriesLightbox`, `SeriesAttachments`, `SeriesEmbeds`, `SeriesFilter`, `SeriesMap`, `SeriesMasonry`
 - **Contenus embarqués** — Vimeo, YouTube, SoundCloud… chargés en façade, l'iframe n'arrive qu'au clic
@@ -1503,7 +1503,7 @@ npx hyperfocale diff <base.json> <target.json> [--json]
 
 ## Ingestion
 
-Implémentation TypeScript de référence de la **couche 4 de la spec** (§4.1–4.13, introduite en 2.10-draft, projection publiable de la 2.11 comprise) : comment un corpus édité ailleurs — Dropbox, WebDAV, un disque — devient un **snapshot** complet et reproductible, se compare au dernier snapshot publié, se valide, puis se matérialise dans le dossier que lit Astro.
+Implémentation TypeScript de référence de la **couche 4 de la spec** (§4.1–4.13, introduite en 2.10-draft, projection publiable de la 2.11 comprise) : comment un corpus édité ailleurs — iCloud Drive, Dropbox, WebDAV, un disque — devient un **snapshot** complet et reproductible, se compare au dernier snapshot publié, se valide, puis se matérialise dans le dossier que lit Astro.
 
 > **Astro-native, sans exception.** Le provider alimente un dossier ; le Content Layer lit ce dossier. Rien de ce module n'est chargé par l'intégration Astro, aucune requête de visiteur ne contacte un provider, et un site construit depuis la révision N fonctionne sans accès à la source. Changer de provider ne touche ni une page, ni un composant, ni une route.
 
@@ -1520,7 +1520,8 @@ source éditoriale ── provider ──► ContentSnapshot N+1 ── diffSnap
 | `@regrets/hyperfocale/ingest` | types du contrat, `normalizePath`, `classifyPath`, `isExcluded`, `compareCanonical`, `computeSnapshotId`, `createSnapshot`, `parseSnapshot`, `publishable`, `isOriginalPath`, `isOriginalEntry`, `ORIGINAL_EXTENSIONS`, `urlFieldProblem`, `referenceProblem`, `applyDelta`, `diffSnapshots`, `validateSnapshot`, `guardChangeSet`, `DEFAULT_GUARD_POLICY`, `resolveGuardPolicy`, `summarizeChangeSet`, `buildImagesManifest`, `buildSeriesImagesManifest`, `declaresImages`, `waitForQuiescence`, `isPublicationTransition`, `RESPONSES_DIR`, `isResponsePath`, `writeResponse` | agnostique — WebCrypto, aucun `node:*` |
 | `@regrets/hyperfocale/ingest/fs` | `FilesystemProvider`, `hashFile`, `hashBytes`, `materializeSnapshot` | Node |
 | `@regrets/hyperfocale/ingest/dropbox` | `DropboxClient`, `DropboxProvider`, `verifyDropboxSignature`, `dropboxChallenge` | agnostique — `fetch` + WebCrypto, importable dans un Worker |
-| `@regrets/hyperfocale/ingest/webdav` | `WebDAVProvider` | agnostique — `fetch` |
+| `@regrets/hyperfocale/ingest/icloud` | `ICloudDriveProvider`, `iCloudDrivePath` | Node, sur un Mac |
+| `@regrets/hyperfocale/ingest/webdav` | `WebDAVProvider`, `kDriveWebDAVUrl` | agnostique — `fetch` |
 
 L'entrée racine n'importe rien de ces sous-chemins ; un test le vérifie sur les sources et sur `dist/`.
 
@@ -1557,9 +1558,10 @@ await writeResponse(provider, pollReportPath(series), new TextEncoder().encode(r
 
 | Provider | Capacités | Particularités |
 |---|---|---|
-| `FilesystemProvider` | lecture/écriture locales, `sha256` + `dropbox` calculés | hachage en flux, dossiers exclus jamais parcourus ; lien symbolique jamais suivi (§4.0) : ignoré, sans entrée au snapshot, signalé par `entry-symlink` (`warning`) dans `diagnostics`, le listing restant complet (`followSymlinks` est obsolète et sans effet) ; erreur de lecture → `complete: false` avec le motif dans `problems` |
+| `FilesystemProvider` | lecture/écriture locales, `sha256` + `dropbox` calculés | hachage en flux, dossiers exclus jamais parcourus ; lien symbolique jamais suivi (§4.0) : ignoré, sans entrée au snapshot, signalé par `entry-symlink` (`warning`) dans `diagnostics`, le listing restant complet (`followSymlinks` est obsolète et sans effet) ; erreur de lecture → `complete: false` avec le motif dans `problems` ; marqueur `.<nom>.icloud` lu comme `<nom>` en `placeholder` (spec 2.19, §4.8), `<nom>` l'emportant s'il existe |
+| `ICloudDriveProvider` | `FilesystemProvider`, plus `materializationAware` | un fichier resté dans iCloud est téléchargé en le lisant, sinon listé `placeholder` ; voir *iCloud Drive* |
 | `DropboxProvider` | lecture/écriture distantes, incrémental, identité stable, webhook, `dropbox` | OAuth avec ou sans secret (PKCE), retry 429/5xx avec `Retry-After` plafonné (`maxRetryWait`, 60 s), upload par session au-delà de 150 Mio, casse des dossiers reconstruite ; les erreurs ne recopient jamais le corps de la réponse ; rafraîchissement du jeton partagé entre requêtes simultanées ; `read`/`write` refusent un chemin hors §4.1. `DropboxClient.upload` **remplace** un fichier existant par défaut (`mode: 'overwrite'`) — `{ mode: 'add' }` pour refuser |
-| `WebDAVProvider` | lecture/écriture distantes, `x-etag` | PROPFIND `Depth: 1` récursif, ETag conservé tel que rendu par le serveur ; fichier sans taille → `complete: false` ; identifiants jamais dans une erreur. `https://` exigé hors boucle locale (`allowInsecureHttp: true` pour l'autoriser), délai de 120 s par requête (`timeoutMs`), listing plafonné à 32 Mio (`maxListingBytes`), `maxFileBytes` pour borner un fichier lu ; la réponse XML est lue en un seul passage, imbrication limitée à 256 niveaux (au-delà, la réponse est refusée) |
+| `WebDAVProvider` | lecture/écriture distantes, `x-etag` | PROPFIND `Depth: 1` récursif, ETag fort conservé tel que rendu par le serveur, ETag faible (`W/`) ignoré ; fichier sans taille ou réponse en erreur dans un `207` → `complete: false` ; `Authorization` jamais transmis vers un autre hôte, port ou protocole ; identifiants jamais dans une erreur. `https://` exigé hors boucle locale (`allowInsecureHttp: true` pour l'autoriser), délai de 120 s par requête (`timeoutMs`), listing plafonné à 32 Mio (`maxListingBytes`), `maxFileBytes` pour borner un fichier lu ; la réponse XML est lue en un seul passage, imbrication limitée à 256 niveaux (au-delà, la réponse est refusée) |
 
 Un pipeline ne suppose jamais une capacité absente : sans webhook, il réconcilie périodiquement ; sans incrémental, il relit le listing complet (`waitForQuiescence` compare alors des listings successifs).
 
@@ -1568,6 +1570,38 @@ Un pipeline ne suppose jamais une capacité absente : sans webhook, il réconcil
 Il est **désactivé par défaut**, parce qu'une empreinte tenue pour juste d'après la date est un pari : un fichier réécrit à taille et date identiques passerait inaperçu. Il n'est jamais une source de vérité — `materializeSnapshot` vérifie toujours les octets lus contre l'empreinte du snapshot. Sur `entry-hash-mismatch`, appelez `provider.invalidateHashes()` (ou `invalidateHashes(path)`) avant de relister ; `write()` oublie déjà l'empreinte du chemin qu'il écrit.
 
 Le webhook Dropbox n'est qu'un **déclencheur** : `dropboxChallenge(url)` répond à la vérification, `verifyDropboxSignature(rawBody, header, appSecret)` authentifie la notification. Le Worker qui les appelle ne lit jamais Dropbox.
+
+### iCloud Drive
+
+```ts
+import { ICloudDriveProvider, iCloudDrivePath } from '@regrets/hyperfocale/ingest/icloud';
+
+const source = new ICloudDriveProvider({ root: iCloudDrivePath('Mon site'), ignore: ['_todo/'] });
+const listing = await source.list();
+```
+
+Le runner lit, sur un Mac, le dossier que le système tient à jour sous `~/Library/Mobile Documents/com~apple~CloudDocs/`. La racine ne peut pas être iCloud Drive entier.
+
+- Un fichier non téléchargé n'est **jamais omis** : il est `placeholder`, donc `entry-not-materialized` bloque la publication.
+- Depuis macOS Sonoma, il garde son nom et sa taille, avec `blocks === 0` (mesuré sur macOS 27 après `brctl evict`, fichiers de 92 o à 3 Mo ; une lecture les retélécharge en moins d'une seconde, `sha256` inchangé). C'est une heuristique : par défaut le fichier est lu (`materialize`), avec un délai (`materializeTimeoutMs`, 120 s). `materialize: false` ne télécharge rien.
+- Une lecture abandonnée continue en arrière-plan : terminer le runner par `process.exit()`. Le parcours des dossiers n'a pas de délai.
+- Les versions concurrentes d'iCloud ne sont pas visibles depuis Node : l'état `conflict` n'est jamais posé.
+- Les empreintes `sha256` et `dropbox` sont calculées : le premier diff après un passage depuis Dropbox est vide si le corpus a été copié tel quel.
+- La quiétude (spec §4.8) reste à l'orchestration : `waitForQuiescence` compare les chemins, tailles et empreintes de listings successifs.
+
+### kDrive (WebDAV)
+
+```ts
+import { WebDAVProvider, kDriveWebDAVUrl } from '@regrets/hyperfocale/ingest/webdav';
+
+const source = new WebDAVProvider({
+  url: kDriveWebDAVUrl({ driveId: process.env.KDRIVE_ID, folder: 'Mon site' }),
+  username: process.env.KDRIVE_USER,
+  password: process.env.KDRIVE_APP_PASSWORD,
+});
+```
+
+**Non éprouvé sur un kDrive réel** : la forme de ses ETags (fort, faible ou absent) n'a pas été vérifiée. Avec des ETags faibles ou absents, les entrées restent sans empreinte et la publication est bloquée (`entry-hash-missing`) : le provider ne hache pas les octets à leur place. WebDAV est indisponible avec kSuite Free et Standard et avec my kSuite ([FAQ Infomaniak](https://www.infomaniak.com/fr/support/faq/2409/se-connecter-a-kdrive-par-webdav)).
 
 ### Orchestration minimale
 
@@ -1629,7 +1663,7 @@ La réplication des médias vers un stockage objet, le déploiement et les redir
 
 ### Conformité
 
-Le module passe toutes les fixtures cross-language de la spec (`fixtures/ingestion/`), les mêmes que lit le CMS Swift : les **157 fixtures** de `izo/hyperfocale-spec` épinglées sur `8a55709` (2.17-draft, 309 fichiers) — 6 vecteurs de hash, 5 jeux de chemins, 7 identifiants, 42 snapshots de corpus, 5 projections publiables, 63 validations, 16 diffs, 12 gardes, 1 cas de provider —, rejouées par 157 tests (les 12 autres vérifient la présence et l'épinglage de la copie, et que chaque corpus a son snapshot). Le cas de provider (`providers/symlink.json`, liens symboliques, §4.0) se rejoue sur un arbre que le test crée, et se saute là où la plateforme ne sait pas créer de lien. Le commit épinglé est lu dans `tests/fixtures/spec-ingestion/SOURCE`. Elles sont copiées à une ref épinglée sous `tests/fixtures/spec-ingestion/` :
+Le module passe toutes les fixtures cross-language de la spec (`fixtures/ingestion/`), les mêmes que lit le CMS Swift, épinglées sur `042ab7f` (2.19-draft). Les cas de provider (`providers/`, liens symboliques et marqueur iCloud) se rejouent, par le `FilesystemProvider` et l'`ICloudDriveProvider`, sur un arbre que le test crée ; celui qui demande des liens se saute là où la plateforme ne sait pas en créer. Le commit épinglé est lu dans `tests/fixtures/spec-ingestion/SOURCE`. Elles sont copiées à une ref épinglée sous `tests/fixtures/spec-ingestion/` :
 
 ```bash
 npm run fixtures:sync -- --ref <ref>   # recopie les fixtures d'une ref de izo/hyperfocale-spec et l'épingle dans SOURCE

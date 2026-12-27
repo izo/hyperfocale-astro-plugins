@@ -9,6 +9,19 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ## [Non publié]
 
+### Ajouté
+
+- **`@regrets/hyperfocale/ingest/icloud`** (Node) : `ICloudDriveProvider` lit un dossier d'iCloud Drive sur un Mac — fichier resté dans iCloud téléchargé à la lecture ou listé `placeholder`, jamais omis — et `iCloudDrivePath`.
+- **`kDriveWebDAVUrl`** (`/ingest/webdav`) : URL d'un dossier kDrive. Non éprouvé sur un kDrive réel.
+
+### Modifié (spec 2.19-draft, ruptures)
+
+- **Marqueur iCloud** (§4.8) : pour `FilesystemProvider` aussi (donc la CLI), `.<nom>.icloud`, jusqu'ici exclu comme fichier à point, est l'entrée `<nom>` en `placeholder` et bloque la publication ; `<nom>` présent l'emporte.
+- **ETag faible** (§4.4) : `WebDAVProvider` n'enregistre plus un ETag `W/`. L'entrée reste sans empreinte (`entry-hash-missing`) ; l'`id` change, et le premier diff peut donner `hash-incomparable`.
+- **WebDAV** : une réponse en erreur dans un `207` rend le listing `complete: false` (la racine lève) ; les redirections sont suivies par le provider, sans `Authorization` hors de l'origine, y compris sur un Worker de date de compatibilité antérieure au 2025-09-01.
+- `FilesystemProvider` : `type` est déclaré `string`, et gagne des points d'extension protégés (`entryFor`, `hashContent`).
+- Fixtures de la spec synchronisées sur `042ab7f`.
+
 ## [0.27.0] — 2026-11-18 — spec 2.17 et 2.18 : confiance, bornes, profil Livraison, données de retour
 
 ### Modifié (rupture)
