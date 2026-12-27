@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { WebDAVError, WebDAVProvider } from '../../../src/ingest/webdav.js';
+import { createServer } from 'node:http';
+import type { IncomingHttpHeaders, Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { WebDAVError, WebDAVProvider, kDriveWebDAVUrl } from '../../../src/ingest/webdav.js';
 
 const BASE = 'https://dav.example.com/remote.php/dav/files/mathieu/MDR%20Content/';
 
@@ -86,7 +89,7 @@ describe('WebDAVProvider', () => {
     '_todo/draft.md': { content: 'x', etag: '"e5"' },
   });
 
-  it('parcourt en PROPFIND Depth 1, décode les hrefs, exclut, rend x-etag brut, taille et date', async () => {
+  it('parcourt en PROPFIND Depth 1, décode les hrefs, exclut, rend x-etag brut (jamais un ETag faible), taille et date', async () => {
     const server = fakeDav(tree());
     const provider = new WebDAVProvider({ url: BASE, username: 'mathieu', password: 'pässword', fetch: server.fetch, ignore: ['_todo/'] });
     const listing = await provider.list();
@@ -94,7 +97,7 @@ describe('WebDAVProvider', () => {
     expect(listing.entries).toEqual([
       { path: 'archives/a&b/index.md', kind: 'content', size: 3, hashes: { 'x-etag': '"e4"' }, modifiedAt: '2026-09-28T08:00:00.000Z' },
       { path: 'archives/été 2024/index.md', kind: 'content', size: 17, hashes: { 'x-etag': '"e1"' }, modifiedAt: '2026-09-28T08:00:00.000Z' },
-      { path: 'archives/été 2024/media/01.jpg', kind: 'media', size: 3, hashes: { 'x-etag': 'W/"e2"' }, modifiedAt: '2026-09-28T08:00:00.000Z' },
+      { path: 'archives/été 2024/media/01.jpg', kind: 'media', size: 3, modifiedAt: '2026-09-28T08:00:00.000Z' },
     ]);
     const propfinds = server.requests.filter((r) => r.method === 'PROPFIND');
     expect(propfinds.every((r) => r.headers.Depth === '1')).toBe(true);
@@ -323,5 +326,106 @@ describe('WebDAVProvider — parseur XML linéaire (#158, PERF-012)', () => {
     expect(listing.entries.map((entry) => entry.path)).toEqual(['a.md']);
     expect(listing.entries[0]?.size).toBe(3);
     expect(listing.entries[0]?.hashes).toEqual({ 'x-etag': '"e1"' });
+  });
+});
+
+/** Serveur HTTP local ; rend son port et de quoi l'arrêter. */
+async function listen(server: Server) {
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  return {
+    port: (server.address() as AddressInfo).port,
+    close: () => new Promise<void>((done) => { server.closeAllConnections(); server.close(() => done()); }),
+  };
+}
+
+describe('WebDAVProvider — redirection vers un autre hôte', () => {
+  // Le vrai `fetch` de Node, pas un faux : c'est lui qui retire `Authorization`.
+  // Autre hôte, puis même hôte sur un autre port.
+  it.each([301, 302, 303, 307, 308].flatMap((status) => [[status, 'localhost'], [status, '127.0.0.1']] as const))('%i vers %s : les identifiants ne suivent ni PROPFIND, ni GET, ni MKCOL, ni PUT', async (status, host) => {
+    const elsewhere: IncomingHttpHeaders[] = [];
+    const other = await listen(
+      createServer((req, res) => {
+        elsewhere.push(req.headers);
+        res.writeHead(401).end();
+      }),
+    );
+    const origin: IncomingHttpHeaders[] = [];
+    const first = await listen(
+      createServer((req, res) => {
+        origin.push(req.headers);
+        res.writeHead(status, { Location: `http://${host}:${other.port}${req.url}` }).end();
+      }),
+    );
+    try {
+      const provider = new WebDAVProvider({ url: `http://127.0.0.1:${first.port}/dav/`, username: 'u', password: 'secret' });
+      await expect(provider.list()).rejects.toThrow(WebDAVError);
+      await expect(provider.read('a.md')).rejects.toThrow(WebDAVError);
+      await expect(provider.write('a.md', new Uint8Array([1]))).rejects.toThrow(WebDAVError);
+      await expect(provider.write('d/a.md', new Uint8Array([1]))).rejects.toThrow(WebDAVError);
+      expect(origin.every((headers) => headers.authorization !== undefined)).toBe(true);
+      expect(elsewhere.length).toBe(4);
+      expect(elsewhere.filter((headers) => headers.authorization !== undefined)).toEqual([]);
+    } finally {
+      await first.close();
+      await other.close();
+    }
+  });
+});
+
+describe('kDriveWebDAVUrl', () => {
+  it('compose l\'hôte du kDrive et encode le dossier', () => {
+    expect(kDriveWebDAVUrl({ driveId: 123456, folder: '/Common documents/Été #1/' })).toBe(
+      'https://123456.connect.kdrive.infomaniak.com/Common%20documents/%C3%89t%C3%A9%20%231/',
+    );
+    expect(kDriveWebDAVUrl({ driveId: '42' })).toBe('https://42.connect.kdrive.infomaniak.com/');
+  });
+
+  it.each(['', 'abc', '12.evil.com', '1/2', '-1'])('refuse le driveId « %s »', (driveId) => {
+    expect(() => kDriveWebDAVUrl({ driveId, folder: 'a' })).toThrow(/driveId/);
+  });
+
+  it.each(['..', 'a/../b', './a', 'a//b', 'a\\b', 'a\nb'])('refuse le dossier « %s »', (folder) => {
+    expect(() => kDriveWebDAVUrl({ driveId: 1, folder })).toThrow(/dossier refusé/);
+  });
+});
+
+describe('WebDAVProvider — redirections et refus', () => {
+  const multistatus = (responses: string) => new Response(`<d:multistatus xmlns:d="DAV:">${responses}</d:multistatus>`, { status: 207 });
+  const self = (href: string) =>
+    `<d:response><d:href>${href}</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`;
+  const denied = (href: string) => `<d:response><d:href>${href}</d:href><d:status>HTTP/1.1 403 Forbidden</d:status></d:response>`;
+
+  it('suit une redirection de même origine avec les identifiants, sans laisser `fetch` la suivre', async () => {
+    const seen: Array<{ url: string; redirect: RequestInit['redirect']; auth: boolean }> = [];
+    const fetchFn: typeof fetch = async (input, init) => {
+      const url = String(input);
+      seen.push({ url, redirect: init?.redirect, auth: 'Authorization' in (init?.headers as Record<string, string>) });
+      if (url.endsWith('/dav/a.md')) return new Response(null, { status: 302, headers: { Location: '/autre/a.md' } });
+      if (url.endsWith('/autre/a.md')) return new Response(null, { status: 302, headers: { Location: 'https://cdn.example.net/a.md' } });
+      return new Response('ok');
+    };
+    const provider = new WebDAVProvider({ url: 'https://h.example/dav/', username: 'u', password: 'p', fetch: fetchFn });
+    expect(new TextDecoder().decode(await provider.read('a.md'))).toBe('ok');
+    expect(seen).toEqual([
+      { url: 'https://h.example/dav/a.md', redirect: 'manual', auth: true },
+      { url: 'https://h.example/autre/a.md', redirect: 'manual', auth: true },
+      { url: 'https://cdn.example.net/a.md', redirect: 'manual', auth: false },
+    ]);
+  });
+
+  it('une redirection en boucle lève', async () => {
+    const fetchFn: typeof fetch = async (input) => new Response(null, { status: 307, headers: { Location: String(input) } });
+    await expect(new WebDAVProvider({ url: 'https://h.example/dav/', fetch: fetchFn }).read('a.md')).rejects.toBeInstanceOf(WebDAVError);
+  });
+
+  it('un refus en statut d\'une réponse 207 rend le listing incomplet ; sur la racine, il lève', async () => {
+    const fetchFn: typeof fetch = async (input) =>
+      String(input).endsWith('/dav/') ? multistatus(self('/dav/') + self('/dav/b/')) : multistatus(denied('/dav/b/'));
+    const listing = await new WebDAVProvider({ url: 'https://h.example/dav/', fetch: fetchFn }).list();
+    expect(listing.complete).toBe(false);
+    expect(listing.problems?.map((p) => p.path)).toEqual(['b']);
+    await expect(
+      new WebDAVProvider({ url: 'https://h.example/dav/', fetch: async () => multistatus(denied('/dav/')) }).list(),
+    ).rejects.toBeInstanceOf(WebDAVError);
   });
 });
