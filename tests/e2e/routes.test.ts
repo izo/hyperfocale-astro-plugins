@@ -73,6 +73,14 @@ function fileExists(relPath: string): boolean {
 // Tests — Structure de build
 // ─────────────────────────────────────────────────────────────────────────────
 
+describe('dossiers en `_` (§4.2)', () => {
+  it('ni page, ni média, ni document joint dans le build', () => {
+    const emitted = readdirSync(DEMO_DIST, { recursive: true }) as string[];
+    expect(emitted.filter((path) => /_brouillon|nonpublie/.test(path))).toEqual([]);
+    expect(htmlOf('series/index.html')).not.toContain('Brouillon jamais publié');
+  });
+});
+
 describe('build du plugin', () => {
   it('génère dist/index.js', () => {
     expect(existsSync(resolve(ROOT, 'dist/index.js'))).toBe(true);

@@ -47,6 +47,7 @@ export default defineConfig({
     'ingest/fs': 'src/ingest/fs.ts',
     'ingest/dropbox': 'src/ingest/dropbox.ts',
     'ingest/webdav': 'src/ingest/webdav.ts',
+    'ingest/icloud': 'src/ingest/icloud.ts',
   },
   format: ['esm'],
   // Déclarations émises séparément par `tsc --emitDeclarationOnly` (script build) :

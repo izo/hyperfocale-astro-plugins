@@ -1,6 +1,6 @@
 {
   "name": "@regrets/hyperfocale",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "type": "module",
   "description": "Plugin Astro pour sites de photographie — gestion de séries photo",
   "license": "MIT",
@@ -82,6 +82,10 @@
     "./ingest/webdav": {
       "types": "./dist/ingest/webdav.d.ts",
       "import": "./dist/ingest/webdav.js"
+    },
+    "./ingest/icloud": {
+      "types": "./dist/ingest/icloud.d.ts",
+      "import": "./dist/ingest/icloud.js"
     }
   },
   "main": "./dist/index.js",

@@ -119,7 +119,10 @@ export interface SeriesLoaderOptions {
    * seulement `entry.body`.
    */
   readonly render?: boolean;
-  /** Dossiers et fichiers à ignorer en plus des exclusions d'office (§4.2 : `.*`, `Thumbs.db`…). */
+  /**
+   * Dossiers et fichiers à ignorer en plus des exclusions d'office (§4.2 : `.*`,
+   * dossiers en `_`, `node_modules`, `__MACOSX`, `Thumbs.db`…).
+   */
   readonly exclude?: readonly ExclusionRule[];
   /**
    * Identifiant d'une entrée. Défaut : le chemin du dossier relatif à `base`
@@ -302,37 +305,53 @@ function readFrontmatter(contents: string, filePath: string): ReturnType<typeof 
   return parsed;
 }
 
+/** Marqueur d'un fichier resté dans iCloud, `.<nom>.icloud` (§4.8). */
+const ICLOUD_STUB = /^\.(.+)\.icloud$/s;
+
 /**
  * Parcourt `root` : tout dossier porteur d'un fichier index pour la locale est
  * un contenu (§1.2), à toute profondeur. On ne descend ni dans `media/` (plat,
  * §1.2), ni dans un dossier exclu, ni à travers un lien symbolique.
+ *
+ * `missing` : les fichiers index que la collection aurait lus mais qui ne sont
+ * pas téléchargés d'iCloud — le loader ne peut que le dire.
  */
 async function discover(
   root: string,
   locale: string | undefined,
   fallback: boolean,
   exclude: readonly ExclusionRule[],
-): Promise<Found[]> {
+): Promise<{ found: Found[]; missing: string[] }> {
   const found: Found[] = [];
+  const missing: string[] = [];
+  const wanted = locale === undefined ? ['index.md'] : [`index.${locale}.md`, ...(fallback ? ['index.md'] : [])];
   const visit = async (dir: string, rel: string): Promise<void> => {
     const entries = await readdir(dir, { withFileTypes: true });
     const files = new Set<string>();
+    const stubs = new Set<string>();
     const subdirs: Array<{ name: string; rel: string }> = [];
     for (const entry of entries) {
       const name = entry.name.normalize('NFC');
       const childRel = rel === '' ? name : `${rel}/${name}`;
       if (entry.isFile()) {
-        if (!isExcluded(childRel, exclude)) files.add(name);
+        const stub = ICLOUD_STUB.exec(name)?.[1];
+        if (stub !== undefined) stubs.add(stub);
+        else if (!isExcluded(childRel, exclude)) files.add(name);
       } else if (entry.isDirectory() && name !== 'media' && !isExcluded(`${childRel}/`, exclude)) {
         subdirs.push({ name: entry.name, rel: childRel });
       }
+    }
+    for (const name of wanted) {
+      const path = rel === '' ? name : `${rel}/${name}`;
+      if (files.has(name)) break;
+      if (stubs.has(name) && !isExcluded(path, exclude)) missing.push(path);
     }
     const file = pickIndex(files, locale, fallback);
     if (file !== null) found.push({ dir, path: rel, file });
     for (const sub of subdirs) await visit(join(dir, sub.name), sub.rel);
   };
   await visit(root, '');
-  return found.sort((a, b) => compareCanonical(a.path, b.path));
+  return { found: found.sort((a, b) => compareCanonical(a.path, b.path)), missing: missing.sort(compareCanonical) };
 }
 
 /**
@@ -519,7 +538,13 @@ export function seriesLoader(options: SeriesLoaderOptions): Loader {
         const seen = new Map<string, string>();
         const warnings = new Map<string, string[]>();
         try {
-          const discovered = await discover(base, locale, fallback, exclude);
+          const { found: discovered, missing } = await discover(base, locale, fallback, exclude);
+          if (missing.length > 0) {
+            context.logger.warn(
+              `Non téléchargé d'iCloud, donc absent de la collection (ou rendu dans la langue par défaut) — ` +
+              `${missing.length} fichier(s) : ${listSome(missing)}`,
+            );
+          }
           // Lectures en parallèle (PERF-010) : le reste de la boucle reste ordonné
           // — détection des collisions d'identifiant, avertissements, `store.set`.
           const files = await mapConcurrent(discovered, READ_CONCURRENCY, (found) =>

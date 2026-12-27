@@ -1,0 +1,27 @@
+{
+  "format": "hyperfocale.snapshot",
+  "version": 1,
+  "id": "sha256:a171f1e533c187706a1f76f806260943ed2999aadb2cad0040bcf193ed4a2657",
+  "createdAt": "1970-01-01T00:00:00.000Z",
+  "complete": true,
+  "entries": [
+    {
+      "path": "galleries/sans-date/index.md",
+      "kind": "content",
+      "size": 67,
+      "hashes": {
+        "dropbox": "39a1c95c9b6bf8d061124c332a7918f57b7f402afdc54414cf50b932fcf2ea1e",
+        "sha256": "f515d8f187fa019ab891eb22d626f9e531784b31fe54de27b8f5a64365934283"
+      }
+    },
+    {
+      "path": "hyperfocale.json",
+      "kind": "other",
+      "size": 101,
+      "hashes": {
+        "dropbox": "4a87eed7152192d632a7fd481c863ea5febdda81371ee4dcbfe918b2a65628b8",
+        "sha256": "b719c3f77c718a61dfdca4b5fec1db6609b14f8fb0024e949b99a41adb98bb33"
+      }
+    }
+  ]
+}

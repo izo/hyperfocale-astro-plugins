@@ -73,8 +73,15 @@ const _seriesCache = new Map<string, Series[]>();
 // `tif` rejoint les extensions image en spec 2.9 ; le glob ne portait que `tiff`.
 // Vite compare les extensions à la casse près : `.JPG` (boîtiers) et `.TIF`
 // doivent être nommés, comme ils l'étaient pour les originaux ci-dessous.
+//
+// Dans les trois globs, `!…/_*/**/*` écarte les dossiers en `_` sous une
+// collection (§4.2) : un fichier globbé est copié dans le build. Le `/*` final
+// garde les fichiers en `_` (`_DSC0001.jpg`).
 const _imageGlob = import.meta.glob<{ default: ImageMetadata }>(
-  '/src/content/**/media/*.{jpg,jpeg,png,webp,avif,tif,tiff,JPG,JPEG,PNG,WEBP,AVIF,TIF,TIFF}',
+  [
+    '/src/content/**/media/*.{jpg,jpeg,png,webp,avif,tif,tiff,JPG,JPEG,PNG,WEBP,AVIF,TIF,TIFF}',
+    '!/src/content/*/**/_*/**/*',
+  ],
   { eager: true },
 );
 
@@ -95,6 +102,7 @@ const _imageGlob = import.meta.glob<{ default: ImageMetadata }>(
 const _attachmentGlob = import.meta.glob<string>(
   [
     '/src/content/**/media/*',
+    '!/src/content/*/**/_*/**/*',
     '!/src/content/**/media/*.{jpg,jpeg,png,webp,avif,tif,tiff,JPG,JPEG,PNG,WEBP,AVIF,TIF,TIFF}',
     // Fichiers système (§4.2) : exclus du glob, pas seulement du rendu — comme
     // un original, un fichier globbé en `?url` serait copié dans le build (#155).
@@ -108,7 +116,7 @@ const _attachmentGlob = import.meta.glob<string>(
 // Manifeste d'images (spec §1.5.1) — lu en brut, et non importé comme JSON :
 // un fichier malformé doit se rabattre sur `media/`, jamais casser le build.
 // Un `import` de JSON ferait échouer Vite au parsing, avant tout `try`.
-const _manifestGlob = import.meta.glob<string>('/src/content/**/images.json', {
+const _manifestGlob = import.meta.glob<string>(['/src/content/**/images.json', '!/src/content/*/**/_*/**/*'], {
   eager: true,
   query: '?raw',
   import: 'default',

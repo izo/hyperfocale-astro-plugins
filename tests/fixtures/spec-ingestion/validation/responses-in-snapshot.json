@@ -1,5 +1,5 @@
 {
-  "description": "Entr\u00e9es sous `_responses/` dans un snapshot (\u00a74.2, \u00a74.5, v2.18) : un chemin exclu n'a pas sa place dans un snapshot et produit `entry-path-invalid`, quelle que soit la casse du premier segment (`_Responses`). L'`id` d\u00e9clar\u00e9 est coh\u00e9rent avec les entr\u00e9es telles que d\u00e9clar\u00e9es (r\u00e8gle 2) : pas de `snapshot-id-mismatch`. `series/mariage-2026/_responses/note.txt` n'est pas \u00e0 la racine : entr\u00e9e `other` ordinaire, sans diagnostic. Le bloc `delivery:` et `private: true` de la s\u00e9rie ne produisent rien. Seul le fichier index est lu : une lecture de `poll.json` est un d\u00e9faut d'impl\u00e9mentation.",
+  "description": "Entrées sous un dossier en `_` dans un snapshot (§4.2, §4.5) : un chemin exclu n'a pas sa place dans un snapshot et produit `entry-path-invalid` — sous `_responses/` à la racine, quelle que soit la casse (`_Responses`), et depuis la v2.20 sous `series/mariage-2026/_responses/` aussi. L'`id` déclaré est cohérent avec les entrées telles que déclarées (règle 2) : pas de `snapshot-id-mismatch`. Le bloc `delivery:` et `private: true` ne produisent rien. Seul le fichier index est lu : une lecture de `poll.json` est un défaut d'implémentation.",
   "snapshot": {
     "format": "hyperfocale.snapshot",
     "version": 1,
@@ -55,7 +55,7 @@
     ]
   },
   "files": {
-    "series/mariage-2026/index.md": "---\ntitle: \"Mariage 2026\"\ndate: 2026-06-20\nprivate: true\ndelivery:\n  download: true\n  poll: true\n---\n\nTexte libre affich\u00e9 avant la galerie.\n"
+    "series/mariage-2026/index.md": "---\ntitle: \"Mariage 2026\"\ndate: 2026-06-20\nprivate: true\ndelivery:\n  download: true\n  poll: true\n---\n\nTexte libre affiché avant la galerie.\n"
   },
   "roots": [
     {
@@ -73,6 +73,11 @@
       "code": "entry-path-invalid",
       "severity": "error",
       "path": "_responses/series/mariage-2026/poll.json"
+    },
+    {
+      "code": "entry-path-invalid",
+      "severity": "error",
+      "path": "series/mariage-2026/_responses/note.txt"
     }
   ]
 }

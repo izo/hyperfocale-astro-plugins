@@ -1,0 +1,26 @@
+{
+  "description": "Noms qui ne diffèrent d'un fichier index ou de `media` que par la casse ou l'extension. `index.english.md` et un `Index.md` sous `media/` n'en sont pas.",
+  "corpus": "invalid-index-name-invalid",
+  "expected": [
+    {
+      "code": "index-name-invalid",
+      "severity": "warning",
+      "path": "galleries/alsace/Index.md"
+    },
+    {
+      "code": "index-name-invalid",
+      "severity": "warning",
+      "path": "galleries/bretagne/index.markdown"
+    },
+    {
+      "code": "index-name-invalid",
+      "severity": "warning",
+      "path": "galleries/corse/Media"
+    },
+    {
+      "code": "index-name-invalid",
+      "severity": "warning",
+      "path": "galleries/drome/index.EN.md"
+    }
+  ]
+}

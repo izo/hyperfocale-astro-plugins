@@ -1,0 +1,99 @@
+{
+  "format": "hyperfocale.snapshot",
+  "version": 1,
+  "id": "sha256:846c0cfa7f51d29c4c1e32993aac9c0d0ca71430bfe0ea03767d63684776492c",
+  "createdAt": "1970-01-01T00:00:00.000Z",
+  "complete": true,
+  "entries": [
+    {
+      "path": "README.md",
+      "kind": "content",
+      "size": 52,
+      "hashes": {
+        "dropbox": "571e986b69a0743f307ca54fb703176258f197a8bd97a56bf962fb88ffa75187",
+        "sha256": "45e24ba6cd775a627603264605379becf334636345489524a7ab0eb8685bf637"
+      }
+    },
+    {
+      "path": "galleries/bretagne-2024/index.md",
+      "kind": "content",
+      "size": 88,
+      "hashes": {
+        "dropbox": "d4e6cd7f5ba1ae7186a055f3ddb123480a9a2ad6896276556712d5c62794a1fd",
+        "sha256": "90cbedcaefbbdaecdce2e896f130e0ede91460146f3b398dada33af1698addc0"
+      }
+    },
+    {
+      "path": "galleries/bretagne-2024/media/01.jpg",
+      "kind": "media",
+      "size": 37,
+      "hashes": {
+        "dropbox": "ad390799ef644cf45c088cef3127462ef1730284eae315ab618cf363737a8893",
+        "sha256": "6f60f589217a71f7cfbc3ec2f8d1d14e1e8eb55b74d72362f1f14ddc49ef4df4"
+      }
+    },
+    {
+      "path": "galleries/voyages/islande/index.md",
+      "kind": "content",
+      "size": 82,
+      "hashes": {
+        "dropbox": "ba66b99af69dd7f7db2303de2aa3bd3eaec316a4ecec5e4a8f22e2bdba22a799",
+        "sha256": "7f7b9672091660ef07a7e4cf5744f49532b2c59c6eba840ef1228543ec5038de"
+      }
+    },
+    {
+      "path": "galleries/voyages/islande/media/01.jpg",
+      "kind": "media",
+      "size": 39,
+      "hashes": {
+        "dropbox": "08a0164c2a5760f69f4b2753de0d6763519beee8a044ea32cfe2c22d2a75bb53",
+        "sha256": "991f91f2c75010ea997465fdafff60169efead03784851a32342be32b958b06e"
+      }
+    },
+    {
+      "path": "hyperfocale.json",
+      "kind": "other",
+      "size": 299,
+      "hashes": {
+        "dropbox": "32f62734590769c55351604ad81fa4054894711b691c06b11d9a735e0b3a13ab",
+        "sha256": "fd7149dca096b69f0d3f818e2f18be91b09b4e827be847ca30d19081d21c3d19"
+      }
+    },
+    {
+      "path": "news/Actu_2024/index.md",
+      "kind": "content",
+      "size": 30,
+      "hashes": {
+        "dropbox": "3b3ee894e625df45c4f7296bc61aaecab7d4d6560be43ab04a9a7b5fbd12c48c",
+        "sha256": "077ebdc412d199a81ee531cb274fdb4572eaf706b18425c27bd501cb8ef634d8"
+      }
+    },
+    {
+      "path": "pages/bio.md",
+      "kind": "content",
+      "size": 32,
+      "hashes": {
+        "dropbox": "085653d728c00ec6cd8f6bbc78bfae833769327609f38ceba7be2c09bb39245c",
+        "sha256": "0ec5144eb58e79e30ed80771313e5802bf2050852b50f17a64f2f088ff9760d5"
+      }
+    },
+    {
+      "path": "pages/contact/index.md",
+      "kind": "content",
+      "size": 60,
+      "hashes": {
+        "dropbox": "973043f99363659f70b137dae3aab3c668c15925f9fcefa5e1c930006b68f562",
+        "sha256": "9f9af345cef67acc0f4ca350d47b92ae220f0a80bd6bec09131e144d738f63ed"
+      }
+    },
+    {
+      "path": "pages/media/portrait.jpg",
+      "kind": "media",
+      "size": 25,
+      "hashes": {
+        "dropbox": "bed5c4600c53df46953a90575302007cb7a1e96008e66bef4cc542a7b326f918",
+        "sha256": "869818e44bf99c0a12f8565545807127ce79b91da4b95acb573f1aa94a6d37c2"
+      }
+    }
+  ]
+}

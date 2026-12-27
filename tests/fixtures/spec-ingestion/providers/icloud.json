@@ -1,0 +1,46 @@
+{
+  "description": "Marqueur iCloud (§4.8, Dossier synchronisé) : `.<nom>.icloud` se lit comme `<nom>`, avant les exclusions §4.2. `.02.jpg.icloud` donne `media/02.jpg` en `placeholder` ; `01.jpg`, présent à côté de son marqueur, l'emporte ; `..DS_Store.icloud` désigne `.DS_Store`, exclu ; `.icloud` seul n'est pas un marqueur et reste un fichier à point ; un marqueur sous `_responses/` reste exclu. Aucun lien symbolique : le cas tourne sur toute plateforme.",
+  "outside": [],
+  "files": [
+    {
+      "path": "series/bretagne-2024/index.md",
+      "content": "---\ntitle: \"Bretagne 2024\"\ndate: 2024-06-15\n---\n\nTexte libre affiché avant la galerie.\n"
+    },
+    {
+      "path": "series/bretagne-2024/media/01.jpg",
+      "content": "series/bretagne-2024/media/01.jpg\n"
+    },
+    {
+      "path": "series/bretagne-2024/media/.01.jpg.icloud",
+      "content": "series/bretagne-2024/media/.01.jpg.icloud\n"
+    },
+    {
+      "path": "series/bretagne-2024/media/.02.jpg.icloud",
+      "content": "series/bretagne-2024/media/.02.jpg.icloud\n"
+    },
+    {
+      "path": "series/bretagne-2024/media/..DS_Store.icloud",
+      "content": "series/bretagne-2024/media/..DS_Store.icloud\n"
+    },
+    {
+      "path": "series/bretagne-2024/media/.icloud",
+      "content": "series/bretagne-2024/media/.icloud\n"
+    },
+    {
+      "path": "_responses/series/bretagne-2024/.poll.json.icloud",
+      "content": "_responses/series/bretagne-2024/.poll.json.icloud\n"
+    }
+  ],
+  "symlinks": [],
+  "expected": {
+    "entries": [
+      "series/bretagne-2024/index.md",
+      "series/bretagne-2024/media/01.jpg",
+      "series/bretagne-2024/media/02.jpg"
+    ],
+    "placeholders": [
+      "series/bretagne-2024/media/02.jpg"
+    ],
+    "diagnostics": []
+  }
+}

@@ -1,0 +1,165 @@
+{
+  "description": "Écriture (§1.2, §1.13). `names` : le nom de dossier qu'un outil crée pour le nom voulu `name`, compte tenu de `reserved` (du corpus) et des dossiers voisins `existing`. `locations` : où un outil crée une série, d'après le fichier des racines (`null` : absent), les dossiers de séries et de rubriques existants — `under` : ce dossier ; `choose` : il demande laquelle de ces racines ; `refused` : il n'en crée pas ; `free` : rien n'est imposé.",
+  "names": [
+    {
+      "name": "media",
+      "reserved": [],
+      "existing": [],
+      "expected": "media-2"
+    },
+    {
+      "name": "page",
+      "reserved": [],
+      "existing": [],
+      "expected": "page-2"
+    },
+    {
+      "name": "media",
+      "reserved": [],
+      "existing": [
+        "media-2"
+      ],
+      "expected": "media-3"
+    },
+    {
+      "name": "bio",
+      "reserved": [
+        "bio",
+        "contact"
+      ],
+      "existing": [],
+      "expected": "bio-2"
+    },
+    {
+      "name": "contact",
+      "reserved": [
+        "Contact"
+      ],
+      "existing": [],
+      "expected": "contact-2"
+    },
+    {
+      "name": "portrait",
+      "reserved": [
+        "bio"
+      ],
+      "existing": [],
+      "expected": "portrait"
+    }
+  ],
+  "locations": [
+    {
+      "name": "une seule racine series",
+      "file": "{\"version\": 1, \"roots\": [{\"path\": \"galleries\", \"kind\": \"series\"}, {\"path\": \"pages\", \"kind\": \"pages\"}]}",
+      "series": [],
+      "sections": [],
+      "expected": {
+        "under": "galleries"
+      }
+    },
+    {
+      "name": "plusieurs racines series",
+      "file": "{\"version\": 1, \"roots\": [{\"path\": \"archives\", \"kind\": \"series\"}, {\"path\": \"portfolio\", \"kind\": \"series\"}, {\"path\": \"pages\", \"kind\": \"pages\"}]}",
+      "series": [
+        "archives/a"
+      ],
+      "sections": [],
+      "expected": {
+        "choose": [
+          "archives",
+          "portfolio"
+        ]
+      }
+    },
+    {
+      "name": "aucune racine series",
+      "file": "{\"version\": 1, \"roots\": [{\"path\": \"pages\", \"kind\": \"pages\"}]}",
+      "series": [],
+      "sections": [],
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "fichier invalide",
+      "file": "{\"version\": 1, \"roots\": [{\"path\": \"..\", \"kind\": \"series\"}]}",
+      "series": [
+        "galleries/a"
+      ],
+      "sections": [],
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "sans fichier, un premier dossier commun",
+      "file": null,
+      "series": [
+        "galleries/a",
+        "galleries/voyages/b"
+      ],
+      "sections": [],
+      "expected": {
+        "under": "galleries"
+      }
+    },
+    {
+      "name": "sans fichier, le dossier commun est une rubrique",
+      "file": null,
+      "series": [
+        "galleries/a",
+        "galleries/b"
+      ],
+      "sections": [
+        "galleries"
+      ],
+      "expected": {
+        "free": true
+      }
+    },
+    {
+      "name": "sans fichier, deux premiers dossiers",
+      "file": null,
+      "series": [
+        "archives/a",
+        "portfolio/b"
+      ],
+      "sections": [],
+      "expected": {
+        "free": true
+      }
+    },
+    {
+      "name": "sans fichier, série à la racine du corpus",
+      "file": null,
+      "series": [
+        "a"
+      ],
+      "sections": [],
+      "expected": {
+        "free": true
+      }
+    },
+    {
+      "name": "sans fichier, conteneur commun",
+      "file": null,
+      "series": [
+        "festival",
+        "festival/b"
+      ],
+      "sections": [],
+      "expected": {
+        "free": true
+      }
+    },
+    {
+      "name": "sans fichier, aucune série",
+      "file": null,
+      "series": [],
+      "sections": [],
+      "expected": {
+        "free": true
+      }
+    }
+  ]
+}

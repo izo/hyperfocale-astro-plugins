@@ -9,6 +9,33 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ## [Non publié]
 
+## [0.28.0] — 2026-12-27 — spec 2.19 et 2.20 : iCloud Drive, racines du corpus, dossiers en `_`
+
+### À faire par le consommateur qui publie
+
+**Lire `hyperfocale.json` et passer ses `roots` à `publishable` ET à `guardChangeSet`** (`parseCorpusConfig(await source.read(CORPUS_CONFIG_FILE))`, exemple dans le README, *Orchestration minimale*). La validation le suppose : un dossier porteur hors racines n'y reçoit que l'avertissement `entry-outside-roots`, sans contrôle de format ni de sécurité, parce qu'il ne doit pas être publié. Un runner qui ne passe pas les racines le publie **sans qu'il ait été contrôlé**.
+
+### Ajouté
+
+- **Racines du corpus, `hyperfocale.json`** (spec 2.20, §1.13). `/ingest` exporte `parseCorpusConfig`, `rootOfPath`, `isReservedName`, `CORPUS_CONFIG_FILE` et `ROOT_KINDS`. `validateSnapshot` sans `roots` prend les racines `series` du fichier ; fournies, les siennes disent toujours ce qui est jugé. Fichier invalide : `roots-invalid`, et aucun repli sur la racine `''`. Nouveaux avertissements : `entry-outside-roots`, `segment-invalid`, `index-name-invalid`, `conflicted-copy` (les deux derniers valent aussi sans fichier).
+- **`publishable(snapshot, { roots })` et `guardChangeSet(…, { roots })`** (§4.11) : un dossier porteur hors de toute racine sort de la projection et ne déclenche plus `guard-oversize`. **Sans `roots`, rien n'est écarté** : le consommateur qui publie doit passer les racines du fichier aux deux. Avec elles, la garde compte les séries supprimées sur la projection, et lève `guard-snapshot-empty` quand la projection n'a aucun contenu ou quand tous les dossiers porteurs sont écartés : une racine retirée ou mal saisie ne dépublie plus sans erreur.
+- **Contrôles de sécurité sur tout ce qui se publie** (spec 2.20, §4.10) : avec un `hyperfocale.json`, `validateSnapshot` rend `index-mdx-forbidden`, `attachment-active-content`, `url-scheme-forbidden`, `reference-unsafe`, `private-type-invalid`, `private-key-suspect`, `gps-precision-excessive`, `frontmatter-invalid` et `images-json-invalid` aussi dans les racines `pages` et `other` et hors racines, quelles que soient les `roots` passées. Un dossier écarté de la publication n'en reçoit aucun. Sous une racine `pages`, tout `.md` les subit, index ou non (`pages/bio.md`, et sous `media/`), même quand l'appelant juge le format de cette racine ; ailleurs, seuls les fichiers index sont lus, et un `media/index.md` n'en est pas un. Hors des racines jugées sur le format, un fichier index ou une page sans bloc lisible mais qui s'ouvre par `---` ou `+++` (après BOM et blancs) donne `frontmatter-invalid` : Astro pourrait le lire.
+- **`x-mdx-forbidden`** (`error`, §1.14) : un `.mdx` autre qu'un index sous une racine `pages` déclarée.
+- **`iCloudDrivePath(chemin, home, { container })`** : dossier rangé dans le conteneur iCloud d'une application.
+- Le loader de `/loader` avertit, fichier par fichier, quand un index n'existe qu'en marqueur `.icloud` (non téléchargé), au lieu de l'omettre en silence.
+- **`@regrets/hyperfocale/ingest/icloud`** (Node) : `ICloudDriveProvider` lit un dossier d'iCloud Drive sur un Mac — fichier resté dans iCloud téléchargé à la lecture ou listé `placeholder`, jamais omis — et `iCloudDrivePath`.
+- **`kDriveWebDAVUrl`** (`/ingest/webdav`) : URL d'un dossier kDrive. Non éprouvé sur un kDrive réel.
+
+### Modifié (ruptures)
+
+- **Tout dossier en `_`, à toute profondeur, n'est plus lu ni publié**, ni `node_modules`, ni `__MACOSX` (spec 2.20, §4.2) : ingestion, loader, collection virtuelle et globs des médias. Cela vaut pour un `_responses/` situé plus bas qu'à la racine, que la 0.27 publiait. **Un dossier déjà publié sous un tel nom sort au diff suivant** (les seuils de la garde peuvent se déclencher), et un ancien snapshot qui en porte une entrée donne `entry-path-invalid`.
+- **Marqueur iCloud** (§4.8) : pour `FilesystemProvider` aussi (donc la CLI), `.<nom>.icloud`, jusqu'ici exclu comme fichier à point, est l'entrée `<nom>` en `placeholder` et bloque la publication ; `<nom>` présent l'emporte.
+- **ETag faible** (§4.4) : `WebDAVProvider` n'enregistre plus un ETag `W/`. L'entrée reste sans empreinte (`entry-hash-missing`) ; l'`id` change, et le premier diff peut donner `hash-incomparable`.
+- **WebDAV** : une réponse en erreur dans un `207` rend le listing `complete: false` (la racine lève) ; les redirections sont suivies par le provider, sans `Authorization` hors de l'origine, y compris sur un Worker de date de compatibilité antérieure au 2025-09-01.
+- `FilesystemProvider` : `type` est déclaré `string`, et gagne des points d'extension protégés (`entryFor`, `hashContent`).
+- Fixtures de la spec synchronisées sur `2624058` (2.20-draft).
+- La collection virtuelle reste sur `glob()` : la passer sur `seriesLoader` changerait des identifiants, donc des URL.
+
 ## [0.27.0] — 2026-11-18 — spec 2.17 et 2.18 : confiance, bornes, profil Livraison, données de retour
 
 ### Modifié (rupture)

@@ -1,0 +1,162 @@
+{
+  "format": "hyperfocale.snapshot",
+  "version": 1,
+  "id": "sha256:baacb3c58dd77a055940c3869031ebe2aec4b7a04c27253497111183de5a6145",
+  "createdAt": "1970-01-01T00:00:00.000Z",
+  "complete": true,
+  "entries": [
+    {
+      "path": "archives/concert-2010/index.md",
+      "kind": "content",
+      "size": 87,
+      "hashes": {
+        "dropbox": "32d91f03d7ab439f242d0bd53e302c998d5409fd13f922990ebf9731423e8f09",
+        "sha256": "cb05990fe56b4d026683dc60f1a5a8fe548a939d4638ac3cf23ec8c5ae81ac2b"
+      }
+    },
+    {
+      "path": "archives/concert-2010/media/01.jpg",
+      "kind": "media",
+      "size": 35,
+      "hashes": {
+        "dropbox": "a531156d2993f1f4c8af9680f76c49f5597fad7625da2b4991192bb4cbef64f0",
+        "sha256": "766d6dbac9fdb479b50a07765897b50fb173636981e91b87a7d50a132e596ae8"
+      }
+    },
+    {
+      "path": "egaree/index.mdx",
+      "kind": "content",
+      "size": 61,
+      "hashes": {
+        "dropbox": "7d8f1407a0c1688d742c8ee92c365d886c0156897d7075acd7c14b79cbb3f0e2",
+        "sha256": "f046e409ee7f6a3a8902d2ff604e655f31122f4ccb3ec26f4b898efb24af81bf"
+      }
+    },
+    {
+      "path": "egaree/media/evil.svg",
+      "kind": "media",
+      "size": 22,
+      "hashes": {
+        "dropbox": "5d772d9e66d8b4afdd61a37e1f95a7cbdee20c468a18b7e33b068ea52ce72f9b",
+        "sha256": "587024589c233b79f4d562a6124b6e297c0b4daf01a94b80ccc93f10cbef3d2f"
+      }
+    },
+    {
+      "path": "hyperfocale.json",
+      "kind": "other",
+      "size": 213,
+      "hashes": {
+        "dropbox": "2bb68f99101965892b183db8c53f563322bfde955560c26483a4c5016edd1e95",
+        "sha256": "5f2259090471fdba3e93ba98361c4ecd53efa646931f7964f7b108e36ababb8b"
+      }
+    },
+    {
+      "path": "news/breve/index.md",
+      "kind": "content",
+      "size": 77,
+      "hashes": {
+        "dropbox": "be38009eee19cec68c8b7636a1e6ee1996a06115928a8a7705457688299cd186",
+        "sha256": "662e28231b3a3c66a2933b1c2c269168c6206726775ba12a8b6615cf129fdceb"
+      }
+    },
+    {
+      "path": "news/galerie/images.json",
+      "kind": "derived",
+      "size": 38,
+      "hashes": {
+        "dropbox": "f563afe4f573e3beca9992000c3d9afe19a50911b6618483679bfeefb30097ec",
+        "sha256": "182522d85b1c76d22bba335f9009a4afc45a20cc8dee0add14b8fdb0f2bff07c"
+      }
+    },
+    {
+      "path": "news/x/index.mdx",
+      "kind": "content",
+      "size": 31,
+      "hashes": {
+        "dropbox": "89cb05137763546f67c8b94878a249d30f3e18a34756d1f997914ecb2f490ab1",
+        "sha256": "5a868201f1971450437e755a765001b2262e4315454d444679ecfd676073748d"
+      }
+    },
+    {
+      "path": "news/x/media/evil.svg",
+      "kind": "media",
+      "size": 22,
+      "hashes": {
+        "dropbox": "a69e9eab76a66dfc0d0138b4a728730237121b7373fbfbbcccd432fdab06a47d",
+        "sha256": "f6b41a0a1f1dace57d76af9d742be8aaf3e80be1cf9f29cb511e082f3e47b68f"
+      }
+    },
+    {
+      "path": "news/x/media/index.md",
+      "kind": "media",
+      "size": 80,
+      "hashes": {
+        "dropbox": "84c7510a9e0bd83304d82c1eeaa9b8bd43a1a791d66aace8f44192819ddd3c3e",
+        "sha256": "bccbceb8ff726732d8f6cb53b22de9130a5f8b90fbb8267fec7cf4f4e82b3ff9"
+      }
+    },
+    {
+      "path": "news/y/index.md",
+      "kind": "content",
+      "size": 168,
+      "hashes": {
+        "dropbox": "c9fe108742666c5b1e3ea967f53baf902094a340b7ee3cd2fb8ed9b343fe2eab",
+        "sha256": "a00d3aec60858c1816bbd5dbb73599591be5c120eea9fbff033fc0e736f44dba"
+      }
+    },
+    {
+      "path": "news/z/index.md",
+      "kind": "content",
+      "size": 104,
+      "hashes": {
+        "dropbox": "5589b7818f8911ad029f145598ff64a4414e631c6cf42f336bbbc7c2776bf368",
+        "sha256": "9a617c98cf7a1e46c546a902284443b1e037b4c91b7356c798edc99a967ecb21"
+      }
+    },
+    {
+      "path": "oubliee/index.md",
+      "kind": "content",
+      "size": 111,
+      "hashes": {
+        "dropbox": "955bf77cca31a252053787fa2dbaa256072b8deeb8f0b9d1ee68650e5813a4ae",
+        "sha256": "ebbb966fa8ee31c4cfe65370affc385674e498897f24f9fdff8c974c760bd81c"
+      }
+    },
+    {
+      "path": "oubliee/media/evil.svg",
+      "kind": "media",
+      "size": 23,
+      "hashes": {
+        "dropbox": "2b2a2cb3123528380ef7b2b016696c2f94034d5e027724d19fa84d1a51de52f4",
+        "sha256": "5b50129e7e8f3102981b8341d6ae6b2d0f53424ef956d3baa883e4ac3271b036"
+      }
+    },
+    {
+      "path": "pages/bio.md",
+      "kind": "content",
+      "size": 90,
+      "hashes": {
+        "dropbox": "af6f5ed88c042968e69e9193c43b06765f95120d26bc5f16fe8165537232fa60",
+        "sha256": "829ba6f5c0f797203af15ce875d0a1045a7e277e595a7028369d07a27156ca27"
+      }
+    },
+    {
+      "path": "pages/p/index.md",
+      "kind": "content",
+      "size": 93,
+      "hashes": {
+        "dropbox": "88c35cf3894f2bfd040c8a6f0c1e0dc271b22433291f4ab3d0362371a20b226c",
+        "sha256": "4196d735289e61a55472a500d70e726056c35d7cfcbc12405175110752399728"
+      }
+    },
+    {
+      "path": "pages/p/media/index.md",
+      "kind": "media",
+      "size": 80,
+      "hashes": {
+        "dropbox": "84c7510a9e0bd83304d82c1eeaa9b8bd43a1a791d66aace8f44192819ddd3c3e",
+        "sha256": "bccbceb8ff726732d8f6cb53b22de9130a5f8b90fbb8267fec7cf4f4e82b3ff9"
+      }
+    }
+  ]
+}

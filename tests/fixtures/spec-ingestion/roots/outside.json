@@ -1,0 +1,41 @@
+{
+  "description": "Dossiers écartés (§1.13, §4.11) : `flagged` liste les fichiers index signalés `entry-outside-roots`, `published` les chemins que garde la projection publiable. Un dossier écarté emporte ce qu'il contient, sauf ce qui appartient à une racine (`content/galleries` sous `content/`). Un fichier index à la racine du corpus n'emporte que les siens (`media/`). Les fichiers hors racines sans fichier index restent publiés.",
+  "file": "{\"version\": 1, \"roots\": [{\"path\": \"galleries\", \"kind\": \"series\"}, {\"path\": \"content/galleries\", \"kind\": \"series\"}, {\"path\": \"pages\", \"kind\": \"pages\"}]}",
+  "paths": [
+    "README.md",
+    "content/brut/memo.txt",
+    "content/galleries/c/index.md",
+    "content/index.md",
+    "divers/liste.txt",
+    "egaree/index.md",
+    "egaree/media/01.jpg",
+    "egaree/notes.txt",
+    "galleries/a/index.md",
+    "galleries/a/media/01.jpg",
+    "galleries/index.md",
+    "hyperfocale.json",
+    "index.md",
+    "media/cover.jpg",
+    "pages/bio.md",
+    "portfolio/b/index.en.md",
+    "portfolio/b/media/01.jpg"
+  ],
+  "expected": {
+    "flagged": [
+      "content/index.md",
+      "egaree/index.md",
+      "index.md",
+      "portfolio/b/index.en.md"
+    ],
+    "published": [
+      "README.md",
+      "content/galleries/c/index.md",
+      "divers/liste.txt",
+      "galleries/a/index.md",
+      "galleries/a/media/01.jpg",
+      "galleries/index.md",
+      "hyperfocale.json",
+      "pages/bio.md"
+    ]
+  }
+}

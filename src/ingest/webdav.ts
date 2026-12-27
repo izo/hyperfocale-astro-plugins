@@ -147,6 +147,8 @@ function descendantsNamed(node: XmlNode, name: string): XmlNode[] {
 interface DavResource {
   readonly href: string;
   readonly collection: boolean;
+  /** La réponse est en erreur : son statut, ou tous ses `propstat`. */
+  readonly failed: boolean;
   readonly size?: number;
   readonly etag?: string;
   readonly lastModified?: string;
@@ -157,8 +159,12 @@ function parseMultiStatus(xml: string): DavResource[] {
   return descendantsNamed(parseXml(xml), 'response').flatMap((response) => {
     const href = childrenNamed(response, 'href')[0]?.text.trim();
     if (href === undefined || href === '') return [];
-    const props = childrenNamed(response, 'propstat')
-      .filter((propstat) => / 2\d\d /.test(` ${childrenNamed(propstat, 'status')[0]?.text.trim() ?? ''} `))
+    const ok = (node: XmlNode) => / 2\d\d /.test(` ${childrenNamed(node, 'status')[0]?.text.trim() ?? ''} `);
+    const propstats = childrenNamed(response, 'propstat');
+    const failed =
+      (childrenNamed(response, 'status').length > 0 && !ok(response)) || (propstats.length > 0 && !propstats.some(ok));
+    const props = propstats
+      .filter(ok)
       .flatMap((propstat) => childrenNamed(propstat, 'prop'))
       .flatMap((prop) => prop.children);
     const value = (name: string) => props.find((p) => p.name === name)?.text.trim();
@@ -168,6 +174,7 @@ function parseMultiStatus(xml: string): DavResource[] {
     return [
       {
         href,
+        failed,
         collection: props.some((p) => p.name === 'resourcetype' && p.children.some((c) => c.name === 'collection')),
         ...(size !== undefined && size !== '' ? { size: Number(size) } : {}),
         ...(etag !== undefined && etag !== '' ? { etag } : {}),
@@ -232,6 +239,8 @@ export interface WebDAVProviderOptions {
 }
 
 const DEFAULT_TIMEOUT_MS = 120_000;
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+const MAX_REDIRECTS = 5;
 const DEFAULT_MAX_LISTING_BYTES = 32 * 1024 * 1024;
 
 /** Boucle locale : `localhost`, `*.localhost`, `127.0.0.0/8`, `::1`. */
@@ -299,11 +308,36 @@ function decodePath(pathname: string): string {
 }
 
 /**
+ * URL WebDAV d'un dossier kDrive (Infomaniak), à passer à `WebDAVProvider` :
+ * `https://<driveId>.connect.kdrive.infomaniak.com/<dossier>/`. `folder` est
+ * relatif à la racine du kDrive, non encodé ; vide ou absent, c'est la racine.
+ * Construit l'URL sans rien joindre : ni l'existence du dossier ni l'offre
+ * souscrite ne sont vérifiées.
+ *
+ * @throws si `driveId` n'est pas un nombre, ou si `folder` porte un segment
+ * vide, `.`, `..`, une barre oblique inverse ou un caractère de contrôle.
+ */
+export function kDriveWebDAVUrl({ driveId, folder = '' }: { driveId: string | number; folder?: string }): string {
+  const id = String(driveId);
+  if (!/^\d+$/.test(id)) throw new Error(`[hyperfocale] kDrive : \`driveId\` doit être un nombre (reçu « ${id} »).`);
+  const trimmed = folder.replace(/^\/+|\/+$/g, '');
+  let path = '';
+  if (trimmed !== '') {
+    const normalized = normalizePath(trimmed);
+    if (!normalized.valid) throw new Error(`[hyperfocale] kDrive : dossier refusé « ${folder} » : ${normalized.reason}.`);
+    // Les octets reçus sont encodés tels quels : le serveur compare les noms, pas leur forme NFC.
+    path = `${trimmed.split('/').map(encodeURIComponent).join('/')}/`;
+  }
+  return `https://${id}.connect.kdrive.infomaniak.com/${path}`;
+}
+
+/**
  * Provider WebDAV : PROPFIND `Depth: 1` de collection en collection — un
  * `Depth: infinity` est désactivé sur la plupart des serveurs.
  *
  * Pas d'incrémental ni d'identité stable : la réconciliation passe par des
- * listings complets. Empreinte `x-etag` seulement. Une collection illisible,
+ * listings complets. Empreinte `x-etag` seulement : un fichier sans ETag fort
+ * reste sans empreinte, et la validation bloque (`entry-hash-missing`). Une collection illisible,
  * ou un fichier sans `getcontentlength` — dont la taille serait inventée —,
  * n'interrompt pas le parcours mais rend le listing `complete: false`, le motif
  * dans `problems` ; la racine illisible lève. Des identifiants passés dans
@@ -362,13 +396,36 @@ export class WebDAVProvider implements ContentProvider {
     this.maxFileBytes = options.maxFileBytes;
   }
 
-  /** Requête avec le délai par défaut, combiné au signal de l'appelant. */
-  private request(url: string, init: RequestInit, signal?: AbortSignal): Promise<Response> {
+  /**
+   * Requête avec le délai par défaut, combiné au signal de l'appelant. Les
+   * redirections sont suivies ici, pas par `fetch` : `Authorization` ne part
+   * jamais vers un autre hôte, port ou protocole (§4.0), quel que soit le
+   * `fetch` — un Worker d'une date de compatibilité antérieure au 2025-09-01 la
+   * conserve.
+   */
+  private async request(url: string, init: RequestInit, signal?: AbortSignal): Promise<Response> {
     const signals = [signal, this.timeoutMs > 0 ? AbortSignal.timeout(this.timeoutMs) : undefined].filter(
       (s): s is AbortSignal => s !== undefined,
     );
     const merged = signals.length === 0 ? undefined : signals.length === 1 ? signals[0] : AbortSignal.any(signals);
-    return this.fetchFn(url, { ...init, ...(merged !== undefined ? { signal: merged } : {}) });
+    let target = new URL(url);
+    let current: RequestInit = { ...init, redirect: 'manual', ...(merged !== undefined ? { signal: merged } : {}) };
+    for (let hop = 0; ; hop++) {
+      const response = await this.fetchFn(target.href, current);
+      // Un navigateur masque la redirection : il la suit alors lui-même, et retire l'en-tête.
+      if (response.type === 'opaqueredirect') return this.fetchFn(target.href, { ...current, redirect: 'follow' });
+      const location = response.headers.get('location');
+      if (!REDIRECTS.has(response.status) || location === null) return response;
+      await response.body?.cancel();
+      if (hop === MAX_REDIRECTS) throw new WebDAVError(current.method as string, target.href, response.status);
+      target = new URL(location, target);
+      if (target.origin !== this.base.origin) {
+        const headers = { ...(current.headers as Record<string, string>) };
+        delete headers.Authorization;
+        current = { ...current, headers };
+      }
+      if (response.status === 303) current = { ...current, method: 'GET', body: null };
+    }
   }
 
   /** URL d'un chemin relatif du corpus ; `collection` ajoute le `/` final. */
@@ -414,8 +471,8 @@ export class WebDAVProvider implements ContentProvider {
       kind: classifyPath(path),
       size,
       // Empreinte `x-etag` (§4.4) : l'ETag tel que le serveur le rend, guillemets
-      // et marque faible compris — opaque, comparable seulement à lui-même.
-      ...(resource.etag !== undefined ? { hashes: { 'x-etag': resource.etag } } : {}),
+      // compris. Un ETag faible (`W/`) ne garantit pas les octets : il vaut absent.
+      ...(resource.etag !== undefined && !resource.etag.startsWith('W/') ? { hashes: { 'x-etag': resource.etag } } : {}),
       ...(Number.isNaN(modified) ? {} : { modifiedAt: new Date(modified).toISOString() }),
     };
   }
@@ -441,7 +498,14 @@ export class WebDAVProvider implements ContentProvider {
         this.knownCollections.add(dir);
         for (const resource of resources) {
           const path = this.relativePath(resource.href);
-          if (path === null || path === '' || path === dir) continue;
+          if (path === null) continue;
+          // Un refus peut arriver comme statut dans une réponse 207 (§4.13).
+          if (resource.failed && (path === '' || !isExcluded(path, this.ignore))) {
+            if (path === '') throw new WebDAVError('PROPFIND', this.urlFor('', true), 207);
+            problems.push({ path, reason: 'réponse en erreur dans le `207 Multi-Status`' });
+            continue;
+          }
+          if (path === '' || path === dir) continue;
           if (isExcluded(resource.collection ? `${path}/` : path, this.ignore)) continue;
           if (resource.collection) next.push(path);
           // Sans taille, pas d'entrée fidèle : écartée, et le listing est incomplet.

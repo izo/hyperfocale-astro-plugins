@@ -40,7 +40,7 @@ src/
   routes/           ← pages Astro injectées via injectRoute() (+ endpoints feed-*.ts et sitemap.ts, avec `feeds: true`)
   theme/            ← base.css avec custom properties --hf-*
   ingest/           ← contrat d'ingestion (spec couche 4) : snapshot, diff, validation, garde,
-                       providers fs/Dropbox/WebDAV — jamais importé par l'intégration
+                       racines de hyperfocale.json (roots.ts), providers fs/Dropbox/WebDAV — jamais importé par l'intégration
   cli/              ← bin `hyperfocale` : init (défaut), validate, snapshot, diff
 tests/
   __mocks__/        ← mocks astro:content et astro:assets (modules virtuels hors runtime)
@@ -109,6 +109,7 @@ Déclaré dans `package.json` : `"bin": { "hyperfocale": "./dist/cli/init.js" }`
 | `import { ... } from '@regrets/hyperfocale/ingest'` | `src/ingest/index.ts` — contrat d'ingestion, agnostique (WebCrypto) |
 | `import { ... } from '@regrets/hyperfocale/ingest/fs'` | `src/ingest/fs.ts` — `FilesystemProvider`, `hashFile`, `materializeSnapshot` (Node) |
 | `import { ... } from '@regrets/hyperfocale/ingest/dropbox'` | `src/ingest/dropbox.ts` — client, provider, webhook (fetch + WebCrypto) |
+| `import { ... } from '@regrets/hyperfocale/ingest/icloud'` | `src/ingest/icloud.ts` — `ICloudDriveProvider`, `iCloudDrivePath` (Node, macOS) |
 | `import { ... } from '@regrets/hyperfocale/ingest/webdav'` | `src/ingest/webdav.ts` — `WebDAVProvider` (fetch) |
 | `npx hyperfocale [init\|validate\|snapshot\|diff]` | `src/cli/init.ts` — CLI |
 
@@ -116,12 +117,12 @@ Les **vocabulaires** du schéma — `CONTENT_TYPES`, `ATTACHMENT_KINDS`, `EMBED_
 
 ## Ingestion — invariants
 
-- **Frontières** : `./ingest`, `./ingest/dropbox` et `./ingest/webdav` n'importent aucun module `node:*` (importables dans un Worker) ; seul `./ingest/fs` touche Node. L'entrée racine n'importe rien de `src/ingest/`. `tests/unit/ingest/exports.test.ts` le vérifie sur les sources et sur `dist/` — tsup retire le préfixe `node:` au bundle, le test regarde aussi les noms nus.
+- **Frontières** : `./ingest`, `./ingest/dropbox` et `./ingest/webdav` n'importent aucun module `node:*` (importables dans un Worker) ; seuls `./ingest/fs` et `./ingest/icloud` touchent Node. L'entrée racine n'importe rien de `src/ingest/`. `tests/unit/ingest/exports.test.ts` le vérifie sur les sources et sur `dist/` — tsup retire le préfixe `node:` au bundle, le test regarde aussi les noms nus.
 - **La spec fait foi** (`izo/hyperfocale-spec`, couche 4, §4.1–4.13) et ses fixtures sont normatives : `tests/unit/ingest/conformance.test.ts` les parcourt toutes. Une évolution du contrat se fait dans la spec, puis `npm run fixtures:sync -- --ref <ref>` ; ne jamais éditer `tests/fixtures/spec-ingestion/` ni `tests/fixtures/spec-format/` à la main (`npm run fixtures:check` le détecte).
 - **Diagnostics** : triplet `code` + `severity` + `path` (`""` pour le snapshot entier), un seul par couple `(code, path)`. Un contrôle hors contrat se code `x-*` et reste **optionnel** : `x-schema-invalid` (violations de `baseSeriesSchema`) n'est produit qu'avec `astroSchema: true`, sinon la sortie diverge des fixtures et des autres implémentations.
 - **Frontmatter** : YAML 1.2 *core* (une date reste une chaîne), pas le schéma par défaut de js-yaml qu'emploie Astro — la validation juge le texte écrit.
 - **Originaux** (§1.9, v2.11) : la liste fermée vit en trois endroits — `ORIGINAL_EXTENSIONS` de `schema.ts`, sa copie dans `ingest/paths.ts` (le sous-chemin n'importe pas zod) et le motif littéral du glob des documents joints dans `helpers/index.ts` (Vite n'accepte qu'un littéral), écrit sous forme insensible à la casse — une classe par lettre, `[rR][aA][fF]` : Vite compare à la casse près, et nommer `raf` et `RAF` laissait passer `.Raf` (#125). `tests/unit/originals.test.ts` vérifie que les trois concordent avec la spec, et que le motif est exactement la forme dérivée de la liste. L'exclusion se fait dans le glob : filtré au rendu seulement, un `.RAF` serait quand même émis au build.
-- **Projection publiable** : le diff de publication part de `publishable(target)`, la validation de `target`. `guardChangeSet` garde la signature de la spec (`target` = la source).
+- **Projection publiable** : le diff de publication part de `publishable(target, { roots })` (racines de `hyperfocale.json`, `ingest/roots.ts` ; les mêmes vont à la garde), la validation de `target`. `guardChangeSet` garde la signature de la spec (`target` = la source).
 - **Incomplet ≠ suppression** : `createSnapshot` exige `complete` sans défaut ; `applyDelta` lève `CursorResetError` sur un curseur expiré.
-- **Données de retour** (§4.2, §4.8, v2.18) : `_responses/` à la racine est exclu par défaut dans `isExcluded` (`isResponsePath`, premier segment, casse ignorée) — ni configurable ni levable, c'est ce qui empêche des réponses de clients de partir en publication. `RESPONSES_DIR` existe en deux exemplaires (`ingest/paths.ts` et `delivery.ts`, qui doit rester sans dépendance) ; `tests/unit/ingest/responses.test.ts` vérifie qu'ils concordent. Écrire dans la source passe par `writeResponse` (`ingest/responses.ts`), jamais par `provider.write()` nu.
+- **Données de retour** (§4.2, §4.8, v2.18) : `_responses/` à la racine est exclu par défaut dans `isExcluded` — comme, depuis la 2.20, tout dossier en `_` — (`isResponsePath`, premier segment, casse ignorée) — ni configurable ni levable, c'est ce qui empêche des réponses de clients de partir en publication. `RESPONSES_DIR` existe en deux exemplaires (`ingest/paths.ts` et `delivery.ts`, qui doit rester sans dépendance) ; `tests/unit/ingest/responses.test.ts` vérifie qu'ils concordent. Écrire dans la source passe par `writeResponse` (`ingest/responses.ts`), jamais par `provider.write()` nu.
 - **Confinement** : `materializeSnapshot` et `FilesystemProvider.read/write` refusent tout chemin qui traverse un lien symbolique sous leur racine (`UnsafePathError`) ; le listing filesystem ne suit jamais un lien (§4.0) : il l'ignore et le signale par `entry-symlink` dans `ProviderListing.diagnostics`, sans rendre le listing incomplet (`followSymlinks` est obsolète et sans effet). `materializeSnapshot` lit et vérifie tout avant d'appliquer. Toute évolution de ces fonctions garde ces tests (`tests/unit/ingest/fs.test.ts`).

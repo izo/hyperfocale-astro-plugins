@@ -72,6 +72,8 @@ export type { ContentComparison } from './hash.js';
 export { CursorResetError, SnapshotFormatError, applyDelta, createSnapshot, parseSnapshot, publishable } from './snapshot.js';
 export type { CreateSnapshotOptions, SnapshotFormatErrorCode } from './snapshot.js';
 
+export { CORPUS_CONFIG_FILE, ROOT_KINDS, isReservedName, parseCorpusConfig, rootOfPath } from './roots.js';
+export type { CorpusConfig, CorpusConfigResult, CorpusRoot, RootKind } from './roots.js';
 export { diffSnapshots } from './diff.js';
 export { validateSnapshot } from './validate.js';
 export type { ValidateSnapshotOptions, ValidationRoot } from './validate.js';

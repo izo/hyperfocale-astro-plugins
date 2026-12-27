@@ -436,7 +436,11 @@ import { glob } from 'astro/loaders';
 import { seriesSchema } from ${JSON.stringify(schemaFile)};
 
 export const seriesCollection = defineCollection({
-  loader: glob({ pattern: '**/index.md', base: './src/content/${collectionName}' }),
+  // Les dossiers en \`_\`, node_modules et __MACOSX ne se publient jamais (§4.2).
+  loader: glob({
+    pattern: ['**/index.md', '!**/_*/**/*', '!**/node_modules/**/*', '!**/__MACOSX/**/*'],
+    base: './src/content/${collectionName}',
+  }),
   schema: (ctx) => seriesSchema(ctx, { dateRequired: ${JSON.stringify(dateRequired)} }),
 });
 `;

@@ -1,0 +1,233 @@
+{
+  "description": "Lecture de `hyperfocale.json` (§1.13). `file` est le texte du fichier à la racine du corpus, `null` s'il est absent. `invalid` produit `roots-invalid` : jamais de repli.",
+  "cases": [
+    {
+      "name": "fichier absent",
+      "file": null,
+      "expected": {
+        "status": "absent"
+      }
+    },
+    {
+      "name": "deux racines et des noms réservés",
+      "file": "{\"version\": 1, \"roots\": [{\"path\": \"galleries\", \"kind\": \"series\"}, {\"path\": \"pages\", \"kind\": \"pages\"}], \"reserved\": [\"bio\", \"contact\"]}",
+      "expected": {
+        "status": "declared",
+        "roots": [
+          {
+            "path": "galleries",
+            "kind": "series"
+          },
+          {
+            "path": "pages",
+            "kind": "pages"
+          }
+        ],
+        "reserved": [
+          "bio",
+          "contact"
+        ]
+      }
+    },
+    {
+      "name": "clés inconnues ignorées, sans reserved",
+      "file": "{\"version\": 1, \"x-outil\": \"a\", \"roots\": [{\"path\": \"content/galleries\", \"kind\": \"series\", \"dateRequired\": false}]}",
+      "expected": {
+        "status": "declared",
+        "roots": [
+          {
+            "path": "content/galleries",
+            "kind": "series"
+          }
+        ],
+        "reserved": []
+      }
+    },
+    {
+      "name": "BOM initial",
+      "file": "﻿{\"version\": 1, \"roots\": [{\"path\": \"galleries\", \"kind\": \"series\"}]}",
+      "expected": {
+        "status": "declared",
+        "roots": [
+          {
+            "path": "galleries",
+            "kind": "series"
+          }
+        ],
+        "reserved": []
+      }
+    },
+    {
+      "name": "racines imbriquées",
+      "file": "{\"version\": 1, \"roots\": [{\"path\": \"archives\", \"kind\": \"series\"}, {\"path\": \"archives/brut\", \"kind\": \"other\"}]}",
+      "expected": {
+        "status": "declared",
+        "roots": [
+          {
+            "path": "archives",
+            "kind": "series"
+          },
+          {
+            "path": "archives/brut",
+            "kind": "other"
+          }
+        ],
+        "reserved": []
+      }
+    },
+    {
+      "name": "JSON illisible",
+      "file": "{\"version\": 1,",
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "name": "fichier vide",
+      "file": "",
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "name": "la racine n’est pas un objet",
+      "file": "[]",
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "name": "version absente",
+      "file": "{\"roots\": [{\"path\": \"galleries\", \"kind\": \"series\"}]}",
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "name": "version inconnue",
+      "file": "{\"version\": 2, \"roots\": [{\"path\": \"galleries\", \"kind\": \"series\"}]}",
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "name": "version en chaîne",
+      "file": "{\"version\": \"1\", \"roots\": [{\"path\": \"galleries\", \"kind\": \"series\"}]}",
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "name": "roots absent",
+      "file": "{\"version\": 1}",
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "name": "roots vide",
+      "file": "{\"version\": 1, \"roots\": []}",
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "name": "chemin vide",
+      "file": "{\"version\": 1, \"roots\": [{\"path\": \"\", \"kind\": \"series\"}]}",
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "name": "chemin absolu",
+      "file": "{\"version\": 1, \"roots\": [{\"path\": \"/galleries\", \"kind\": \"series\"}]}",
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "name": "chemin sortant",
+      "file": "{\"version\": 1, \"roots\": [{\"path\": \"../galleries\", \"kind\": \"series\"}]}",
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "name": ".. au milieu",
+      "file": "{\"version\": 1, \"roots\": [{\"path\": \"galleries/../..\", \"kind\": \"series\"}]}",
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "name": "barre finale",
+      "file": "{\"version\": 1, \"roots\": [{\"path\": \"galleries/\", \"kind\": \"series\"}]}",
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "name": "barre oblique inverse",
+      "file": "{\"version\": 1, \"roots\": [{\"path\": \"a\\\\b\", \"kind\": \"series\"}]}",
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "name": "segment en point",
+      "file": "{\"version\": 1, \"roots\": [{\"path\": \".cache\", \"kind\": \"series\"}]}",
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "name": "segment en _",
+      "file": "{\"version\": 1, \"roots\": [{\"path\": \"galleries/_brouillons\", \"kind\": \"series\"}]}",
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "name": "un chemin refusé rend tout le fichier invalide",
+      "file": "{\"version\": 1, \"roots\": [{\"path\": \"galleries\", \"kind\": \"series\"}, {\"path\": \"_x\", \"kind\": \"series\"}]}",
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "name": "kind absent",
+      "file": "{\"version\": 1, \"roots\": [{\"path\": \"galleries\"}]}",
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "name": "kind inconnu",
+      "file": "{\"version\": 1, \"roots\": [{\"path\": \"galleries\", \"kind\": \"gallery\"}]}",
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "name": "reserved null vaut absent",
+      "file": "{\"version\": 1, \"roots\": [{\"path\": \"galleries\", \"kind\": \"series\"}], \"reserved\": null}",
+      "expected": {
+        "status": "declared",
+        "roots": [
+          {
+            "path": "galleries",
+            "kind": "series"
+          }
+        ],
+        "reserved": []
+      }
+    },
+    {
+      "name": "reserved qui n’est pas un tableau de chaînes",
+      "file": "{\"version\": 1, \"roots\": [{\"path\": \"galleries\", \"kind\": \"series\"}], \"reserved\": \"bio\"}",
+      "expected": {
+        "status": "invalid"
+      }
+    }
+  ]
+}

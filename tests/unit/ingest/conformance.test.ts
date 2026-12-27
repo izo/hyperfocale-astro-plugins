@@ -23,7 +23,9 @@ import {
   dropboxContentHash,
   guardChangeSet,
   isExcluded,
+  isReservedName,
   normalizePath,
+  parseCorpusConfig,
   parseSnapshot,
   publishable,
   sha256Hex,
@@ -31,6 +33,7 @@ import {
 } from '../../../src/ingest/index.js';
 import type { ContentSnapshot, Diagnostic, SnapshotEntry, ValidationRoot } from '../../../src/ingest/index.js';
 import { FilesystemProvider, hashBytes } from '../../../src/ingest/fs.js';
+import { ICloudDriveProvider } from '../../../src/ingest/icloud.js';
 
 const FIXTURES = resolve(__dirname, '../../fixtures/spec-ingestion');
 
@@ -58,7 +61,7 @@ describe('fixtures de la spec — présence', () => {
     expect(source).toMatch(/^commit=[0-9a-f]{40}$/m);
   });
 
-  it.each(['corpora', 'snapshots', 'providers', 'publishable', 'validation', 'diff', 'guard', 'snapshot-id', 'paths', 'hashes'])('%s/ est présent', (dir) => {
+  it.each(['corpora', 'snapshots', 'providers', 'publishable', 'validation', 'diff', 'guard', 'snapshot-id', 'paths', 'hashes', 'roots'])('%s/ est présent', (dir) => {
     expect(existsSync(join(FIXTURES, dir))).toBe(true);
   });
 });
@@ -156,7 +159,8 @@ describe('fixtures — providers/ (§4.0)', () => {
   })();
 
   for (const [name, fixture] of cases('providers')) {
-    it.skipIf(!canSymlink)(`${name} — ${fixture.description}`, async () => {
+    // §4.12 : un cas sans lien tourne partout. Les deux providers lisent un dossier.
+    it.skipIf(!canSymlink && fixture.symlinks.length > 0).each([FilesystemProvider, ICloudDriveProvider])(`${name} (%o) — ${fixture.description}`, async (Provider) => {
       const dir = mkdtempSync(join(tmpdir(), 'hf-provider-fixture-'));
       try {
         const write = (base: string, files: Array<{ path: string; content: string }>) => {
@@ -172,8 +176,10 @@ describe('fixtures — providers/ (§4.0)', () => {
         for (const { path, target } of fixture.symlinks as Array<{ path: string; target: string }>) {
           symlinkSync(target, join(corpus, ...path.split('/')));
         }
-        const listing = await new FilesystemProvider({ root: corpus }).list();
+        const listing = await new Provider({ root: corpus }).list();
         expect(listing.entries.map((entry) => entry.path)).toEqual(fixture.expected.entries);
+        const placeholders = listing.entries.filter((entry) => entry.state === 'placeholder').map((entry) => entry.path);
+        expect(placeholders).toEqual(fixture.expected.placeholders ?? []);
         expect(triples(listing.diagnostics ?? [])).toEqual(fixture.expected.diagnostics);
       } finally {
         rmSync(dir, { recursive: true, force: true });
@@ -223,6 +229,48 @@ describe('fixtures — validation/ (§4.10)', () => {
   }
 });
 
+describe('fixtures — roots/ (§1.13)', () => {
+  const load = (name: string) => JSON.parse(readFileSync(join(FIXTURES, 'roots', `${name}.json`), 'utf-8'));
+
+  it.each(load('declaration').cases as any[])('declaration — $name', ({ file, expected }) => {
+    // `file: null` : le fichier est absent, il n'y a rien à lire.
+    if (file === null) return expect(expected.status).toBe('absent');
+    const result = parseCorpusConfig(file);
+    expect(
+      result.status === 'ok'
+        ? { status: 'declared', roots: result.config.roots, reserved: result.config.reserved }
+        : { status: 'invalid' },
+    ).toEqual(expected);
+  });
+
+  it('outside — fichiers index signalés et projection publiable', async () => {
+    const fixture = load('outside');
+    const dir = mkdtempSync(join(tmpdir(), 'hf-roots-fixture-'));
+    try {
+      for (const path of fixture.paths as string[]) {
+        mkdirSync(dirname(join(dir, path)), { recursive: true });
+        writeFileSync(join(dir, path), path === 'hyperfocale.json' ? fixture.file : '---\ntitle: "T"\ndate: 2024-01-01\n---\n');
+      }
+      const provider = new FilesystemProvider({ root: dir });
+      const listing = await provider.list();
+      const snapshot = await createSnapshot(listing.entries, { complete: listing.complete });
+      const diagnostics = await validateSnapshot(snapshot, { read: (path) => provider.read(path) });
+      expect(diagnostics.filter((d) => d.code === 'entry-outside-roots').map((d) => d.path)).toEqual(fixture.expected.flagged);
+      const config = parseCorpusConfig(fixture.file);
+      if (config.status !== 'ok') throw new Error(config.reason);
+      const projection = await publishable(snapshot, { roots: config.config.roots });
+      expect(projection.entries.map((entry) => entry.path)).toEqual(fixture.expected.published);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // Le plugin n'écrit pas de série : de `writing.json`, seuls les noms réservés le concernent.
+  it.each(load('writing').names as any[])('writing — « $name » réservé ou non', ({ name, reserved, expected }) => {
+    expect(isReservedName(name, reserved)).toBe(expected !== name);
+  });
+});
+
 describe('fixtures — diff/ (§4.7)', () => {
   for (const [name, fixture] of cases('diff')) {
     it(`${name} — ${fixture.description}`, () => {
@@ -232,6 +280,26 @@ describe('fixtures — diff/ (§4.7)', () => {
       const { diagnostics: expectedDiagnostics, ...expectedRest } = fixture.expected;
       expect(rest).toEqual(expectedRest);
       expect(triples(diagnostics)).toEqual(triples(expectedDiagnostics));
+    });
+  }
+
+  // Recomposition (§4.8) : `apply(base, diff)` redonne target. Une entrée jugée
+  // inchangée garde sa version de base : ces deux cas ne se comparent qu'au
+  // chemin, à la classe et à la taille.
+  for (const [name, fixture] of cases('diff')) {
+    if (fixture.base === null) continue;
+    it(`${name} — recomposition`, () => {
+      const { deleted, moved, modified, added } = fixture.expected;
+      const gone = new Set([...deleted, ...moved.map((m: any) => m.before), ...modified.map((m: any) => m.before)].map((e: any) => e.path));
+      const entries: SnapshotEntry[] = [
+        ...fixture.base.entries.filter((e: SnapshotEntry) => !gone.has(e.path)),
+        ...added,
+        ...moved.map((m: any) => m.after),
+        ...modified.map((m: any) => m.after),
+      ].sort((a, b) => compareCanonical(a.path, b.path));
+      const loose = name === 'hash-preference' || name === 'provider-change';
+      const view = (list: SnapshotEntry[]) => (loose ? list.map(({ path, kind, size }) => ({ path, kind, size })) : list);
+      expect(view(entries)).toEqual(view(fixture.target.entries));
     });
   }
 });
@@ -248,10 +316,11 @@ describe('fixtures — guard/ (§4.11)', () => {
       const target = parseSnapshot(fixture.target);
       // Le changeset fourni est celui du diff : on le vérifie au passage.
       // Le diff de publication va de base à la projection publiable (§4.11).
-      const { diagnostics: _d, ...changeSet } = diffSnapshots(base, await publishable(target));
+      const { roots } = fixture;
+      const { diagnostics: _d, ...changeSet } = diffSnapshots(base, await publishable(target, { roots }));
       const { diagnostics: _e, ...expectedChangeSet } = fixture.changeSet;
       expect(changeSet).toEqual(expectedChangeSet);
-      const diagnostics = await guardChangeSet(fixture.changeSet, base, target, { read, policy: fixture.policy });
+      const diagnostics = await guardChangeSet(fixture.changeSet, base, target, { read, policy: fixture.policy, roots });
       expect(triples(diagnostics)).toEqual(fixture.expected);
     });
   }

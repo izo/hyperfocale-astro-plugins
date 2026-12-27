@@ -1,5 +1,5 @@
 {
-  "description": "Dossier de retour (§4.2, v2.18) : un provider filesystem n'énumère rien sous le dossier `_responses/` de la racine du corpus — ni le document de réponse `poll.json`, ni son rendu `poll.md`, ni un média qu'on y aurait posé —, quelle que soit la casse du segment (`_Responses`), et ne produit aucun diagnostic pour eux. Un `_responses` qui n'est pas le premier segment (`series/bretagne-2024/_responses/`) et un nom qui ne fait que commencer ainsi (`_responses-2025/`) sont énumérés comme des fichiers ordinaires. Aucun lien symbolique : le cas tourne sur toute plateforme.",
+  "description": "Dossier de retour (§4.2, v2.18) : un provider filesystem n'énumère rien sous le dossier `_responses/` de la racine du corpus — ni `poll.json`, ni `poll.md`, ni un média —, quelle que soit la casse (`_Responses`), et ne produit aucun diagnostic. Depuis la v2.20, `_responses-2025/` et `series/bretagne-2024/_responses/` ne sont pas énumérés non plus, comme tout dossier en `_`. Aucun lien symbolique : le cas tourne sur toute plateforme.",
   "outside": [],
   "files": [
     {
@@ -38,8 +38,6 @@
   "symlinks": [],
   "expected": {
     "entries": [
-      "_responses-2025/note.txt",
-      "series/bretagne-2024/_responses/note.txt",
       "series/bretagne-2024/index.md",
       "series/bretagne-2024/media/01.jpg"
     ],
