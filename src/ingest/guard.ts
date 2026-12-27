@@ -115,8 +115,9 @@ export interface GuardOptions {
   readonly read: (side: GuardSide, path: string) => Promise<Uint8Array | string>;
   readonly policy: GuardPolicy;
   /**
-   * Racines déclarées (§1.13), les mêmes que celles passées à `publishable` :
-   * un dossier écarté de la projection ne bloque pas par sa taille.
+   * Racines déclarées (§1.13), les mêmes que celles passées à `publishable`. Un
+   * dossier écarté de la projection ne bloque pas par sa taille, et la garde le
+   * tient pour absent de ce qui se publie : supprimé s'il était dans `base`.
    */
   readonly roots?: ReadonlyArray<{ readonly path: string }>;
 }
@@ -138,8 +139,10 @@ function guard(code: Diagnostic['code'], severity: Diagnostic['severity'], path:
  *   politique l'omet (`DEFAULT_GUARD_POLICY`), et sont inactives à `null` ;
  * - `guard-mass-deletion` : séries supprimées > `maxDeletedSeries`, ou médias
  *   supprimés > `maxDeletedMediaRatio` × médias de base. Une série supprimée
- *   est un dossier porteur dans base qui ne l'est plus dans target, et dont
- *   aucun fichier index n'est la source d'un `moved` ;
+ *   est un dossier porteur dans base qui ne l'est plus dans `publishable(target)`,
+ *   et dont aucun fichier index n'est la source d'un `moved` ;
+ * - `guard-snapshot-empty` : `publishable(target)` n'a aucun contenu, ou les
+ *   racines écartent tous les dossiers porteurs de target ;
  * - `guard-mass-move` (warning) : séries déplacées — dossiers distincts parmi
  *   les `from` des `moved` qui désignent un fichier index — > `maxMovedSeries` ;
  * - `guard-private-exposed` : une série privée dans base (au moins un fichier
@@ -157,7 +160,8 @@ function guard(code: Diagnostic['code'], severity: Diagnostic['severity'], path:
  *   rapportent le nombre d'entrées et la somme de leurs tailles.
  *
  * `target` est le snapshot de la source ; `changeSet` est le diff de base vers
- * `publishable(target)` (§4.11).
+ * `publishable(target)` (§4.11). Avec `options.roots`, les comptes portent sur
+ * cette projection, non sur la source.
  *
  * Tous les fichiers index des séries de base sont lus, puis ceux de la série
  * homologue dans target quand la série de base est privée. Un fichier index
@@ -181,12 +185,19 @@ export async function guardChangeSet(
   if (!target.complete) {
     diagnostics.push(guard('guard-snapshot-incomplete', 'error', '', 'Snapshot incomplet : publication interdite.'));
   }
-  if (countKind(target.entries, 'content') === 0) {
+  const baseFolders = indexFolders(base?.entries ?? []);
+  const targetFolders = indexFolders(target.entries);
+  // Ce qui se publie : la projection de `publishable(target, { roots })`.
+  const outside = options.roots === undefined ? () => false : outsideRoots(target.entries, options.roots);
+  const published = target.entries.filter((entry) => !isOriginalEntry(entry) && !outside(entry.path));
+  const publishedFolders = indexFolders(published);
+
+  // Des pages ou un README peuvent survivre à des racines mal saisies : la perte
+  // de toutes les séries suffit.
+  if (countKind(published, 'content') === 0 || (targetFolders.size > 0 && publishedFolders.size === 0)) {
     diagnostics.push(guard('guard-snapshot-empty', 'error', '', 'Snapshot sans contenu : publication interdite.'));
   }
 
-  const baseFolders = indexFolders(base?.entries ?? []);
-  const targetFolders = indexFolders(target.entries);
   const movedIndexes = changeSet.moved.filter((move) => isIndexFile(basename(move.from)));
   const movedSeries = new Set(movedIndexes.map((move) => dirname(move.from)));
 
@@ -194,7 +205,7 @@ export async function guardChangeSet(
   // couple code/chemin, §4.10) : ses motifs se cumulent dans le message.
   const massDeletion: string[] = [];
   if (maxDeletedSeries !== null) {
-    const deleted = [...baseFolders.keys()].filter((folder) => !targetFolders.has(folder) && !movedSeries.has(folder));
+    const deleted = [...baseFolders.keys()].filter((folder) => !publishedFolders.has(folder) && !movedSeries.has(folder));
     if (deleted.length > maxDeletedSeries) {
       massDeletion.push(`${deleted.length} séries supprimées (seuil : ${maxDeletedSeries})`);
     }
@@ -276,9 +287,7 @@ export async function guardChangeSet(
     });
   }
 
-  const outside = options.roots === undefined ? () => false : outsideRoots(target.entries, options.roots);
-  for (const entry of target.entries) {
-    if (isOriginalEntry(entry) || outside(entry.path)) continue;
+  for (const entry of published) {
     const limit = maxFileBytes[entry.kind];
     if (limit !== null && entry.size > limit) {
       diagnostics.push(

@@ -7,6 +7,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   createSnapshot,
+  diffSnapshots,
+  guardChangeSet,
   isExcluded,
   isReservedName,
   parseCorpusConfig,
@@ -217,5 +219,114 @@ describe('publishable avec des racines', () => {
     const { snapshot } = await corpus({ 'sites/index.md': SERIE, 'sites/galleries/a/index.md': SERIE });
     const projection = await publishable(snapshot, { roots: [{ path: 'sites/galleries' }] });
     expect(projection.entries.map((e) => e.path)).toEqual(['sites/galleries/a/index.md']);
+  });
+});
+
+describe('règles de §1.12 hors des racines jugées', () => {
+  const PIEGE = '---\ntitle: T\ncover: "javascript:alert(2)"\nprivate: "true"\n---\n';
+  const SECURITE = new Set(['x-index-mdx-forbidden', 'x-attachment-active-content', 'x-url-scheme-forbidden', 'x-private-type-invalid']);
+
+  it('les pages et les fichiers hors racines que garde la projection restent contrôlés', async () => {
+    const files = {
+      'hyperfocale.json': CONFIG,
+      'galleries/a/index.md': SERIE,
+      'pages/contact/index.md': PIEGE,
+      'pages/contact/index.mdx': 'x',
+      'pages/media/x.svg': 'x',
+      'pages/images.json': '{ "images": ["javascript:alert(1)", "../../x.jpg"] }',
+      'egaree/index.mdx': 'x',
+      'egaree/media/x.html': 'x',
+    };
+    const diagnostics = await validate(files);
+    expect(codes(diagnostics)).toEqual([
+      'error x-index-mdx-forbidden egaree/index.mdx',
+      'warning x-attachment-active-content egaree/media/x.html',
+      'error x-private-type-invalid pages/contact/index.md',
+      'error x-url-scheme-forbidden pages/contact/index.md',
+      'error x-index-mdx-forbidden pages/contact/index.mdx',
+      'error x-reference-unsafe pages/images.json',
+      'error x-url-scheme-forbidden pages/images.json',
+      'warning x-attachment-active-content pages/media/x.svg',
+    ]);
+    // Tous ces fichiers se publient : c'est bien pour cela qu'ils sont jugés.
+    const { snapshot } = await corpus(files);
+    const projection = await publishable(snapshot, { roots: [{ path: 'galleries' }, { path: 'pages' }] });
+    expect(projection.entries).toHaveLength(snapshot.entries.length);
+  });
+
+  it('ne juge ni une racine `other`, ni un dossier écarté de la publication', async () => {
+    const diagnostics = await validate({
+      'hyperfocale.json': CONFIG,
+      'galleries/a/index.md': SERIE,
+      'news/n/index.md': PIEGE,
+      'news/n/index.mdx': 'x',
+      'egaree/index.md': PIEGE,
+      'egaree/index.mdx': 'x',
+      'pages/bio.md': 'sans frontmatter',
+    });
+    expect(codes(diagnostics)).toEqual(['warning entry-outside-roots egaree/index.md']);
+  });
+
+  it('un frontmatter de page illisible ou trop gros ne passe pas sans contrôle', async () => {
+    const diagnostics = await validate({
+      'hyperfocale.json': CONFIG,
+      'galleries/a/index.md': SERIE,
+      'pages/a/index.md': '---\n: [\n---\n',
+      'pages/b/index.md': `${PIEGE}${'x'.repeat(1_048_576)}`,
+    });
+    expect(codes(diagnostics)).toEqual([
+      'error x-frontmatter-invalid pages/a/index.md',
+      'error x-frontmatter-invalid pages/b/index.md',
+    ]);
+  });
+
+  it('sans `hyperfocale.json` ou avec des `roots` fournies, aucun code `x-` de plus', async () => {
+    const files = { 'galleries/a/index.md': SERIE, 'pages/contact/index.mdx': 'x' };
+    const sans = await validate(files);
+    const fournies = await validate({ ...files, 'hyperfocale.json': CONFIG }, { roots: [{ path: 'galleries' }] });
+    expect(codes(sans)).toEqual(['error index-mdx-forbidden pages/contact/index.mdx']);
+    expect(fournies.filter((d) => SECURITE.has(d.code))).toEqual([]);
+  });
+});
+
+describe('guardChangeSet avec des racines : les comptes portent sur ce qui se publie', () => {
+  const serie = (root: string, n: number): Record<string, string> =>
+    Object.fromEntries(
+      Array.from({ length: n }, (_, i) => [`${root}/s${i}/index.md`, `---\ntitle: ${root} ${i}\ndate: 2024-01-01\n---\n`]),
+    );
+
+  async function guard(base: Record<string, string> | null, target: Record<string, string>, roots: Array<{ path: string }>) {
+    const before = base === null ? null : await corpus(base);
+    const baseSnapshot = before === null ? null : await publishable(before.snapshot);
+    const after = await corpus(target);
+    const changeSet = diffSnapshots(baseSnapshot, await publishable(after.snapshot, { roots }));
+    const diagnostics = await guardChangeSet(changeSet, baseSnapshot, after.snapshot, {
+      read: (side, path) => (side === 'base' ? (before as NonNullable<typeof before>) : after).read(path),
+      policy: {},
+      roots,
+    });
+    return diagnostics.map((d) => `${d.code} ${d.message}`);
+  }
+
+  it('une racine retirée ou mal saisie, dossiers inchangés : les séries comptent comme supprimées', async () => {
+    const files = { ...serie('galleries', 40), ...serie('portfolio', 15) };
+    expect(await guard(files, files, [{ path: 'galleries' }])).toEqual([
+      'guard-mass-deletion 15 séries supprimées (seuil : 10).',
+    ]);
+    expect(await guard(files, files, [{ path: 'galleries' }, { path: 'portfolio' }])).toEqual([]);
+  });
+
+  it('toutes les séries écartées : `guard-snapshot-empty`, même si des pages survivent', async () => {
+    const files = { ...serie('galleries', 30), 'pages/bio.md': 'x' };
+    const roots = [{ path: 'gallerie' }, { path: 'pages' }];
+    expect(await guard(files, files, roots)).toEqual([
+      'guard-mass-deletion 30 séries supprimées (seuil : 10).',
+      'guard-snapshot-empty Snapshot sans contenu : publication interdite.',
+    ]);
+    // Première publication : rien à supprimer, seul le vide retient.
+    expect(await guard(null, files, roots)).toEqual(['guard-snapshot-empty Snapshot sans contenu : publication interdite.']);
+    expect(await guard(null, serie('galleries', 3), [{ path: 'Galleries' }])).toEqual([
+      'guard-snapshot-empty Snapshot sans contenu : publication interdite.',
+    ]);
   });
 });

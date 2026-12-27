@@ -30,7 +30,7 @@ import type { UrlFieldOptions, UrlFieldProblem } from './paths.js';
 import { CORPUS_CONFIG_FILE, parseCorpusConfig, rootOfPath } from './roots.js';
 import type { CorpusConfig } from './roots.js';
 import { indexFolders, primaryIndex } from './series.js';
-import { entryStructureError, snapshotStructureError } from './snapshot.js';
+import { entryStructureError, outsideRoots, snapshotStructureError } from './snapshot.js';
 import { preview, truncate } from '../preview.js';
 import { writtenDay } from '../written-date.js';
 import type { ContentSnapshot, Diagnostic, DiagnosticCode, ReadFn, Severity, SnapshotEntry } from './types.js';
@@ -45,7 +45,11 @@ export interface ValidationRoot {
 
 /** Options de `validateSnapshot`. */
 export interface ValidateSnapshotOptions {
-  /** Lit les fichiers index et les `images.json` (matérialisés, des racines seulement). */
+  /**
+   * Lit les fichiers index et les `images.json` matérialisés : ceux des racines
+   * jugées et, avec un `hyperfocale.json` sans `roots`, ceux des racines `pages`
+   * pour les règles de §1.12.
+   */
   readonly read: ReadFn;
   /**
    * Racines soumises à validation. Défaut : les racines `series` du
@@ -53,6 +57,10 @@ export interface ValidateSnapshotOptions {
    * unique `''`, `dateRequired: true`. Fournies, elles l'emportent sur le
    * fichier pour ce qui est jugé — `entry-outside-roots` et `segment-invalid`
    * suivent toujours le fichier.
+   *
+   * Sans `roots`, les règles de §1.12 s'évaluent aussi sur ce qui se publie
+   * hors des racines jugées — racines `pages`, fichiers hors racines que la
+   * projection garde —, codées `x-<code>`. Une racine `other` n'est pas jugée.
    */
   readonly roots?: readonly ValidationRoot[];
   /** Lectures simultanées. Défaut 16. */
@@ -215,6 +223,99 @@ interface ParsedIndex {
   readonly path: string;
   readonly folder: string;
   readonly data: Record<string, unknown> | null;
+}
+
+type Report = (code: DiagnosticCode, path: string, message: string) => void;
+
+/** Règles de §1.12 que le chemin seul décide : `index.mdx` et document de contenu actif. */
+function checkPathSafety(entry: SnapshotEntry, report: Report): void {
+  if (entry.kind === 'content' && isForbiddenIndexFile(basename(entry.path))) {
+    report('index-mdx-forbidden', entry.path, 'MDX est du code exécutable : seul `index.md` (ou `index.<lang>.md`) porte une série (§1.12).');
+  }
+  if (entry.kind === 'media' && isActiveContentPath(entry.path)) {
+    report('attachment-active-content', entry.path, 'Document joint de contenu actif : à servir de façon isolée (§1.12).');
+  }
+}
+
+/**
+ * Règles de §1.12 sur le frontmatter d'un fichier index. Rend les chemins des
+ * valeurs refusées (règles 15 et 17) : elles ne subissent aucun autre contrôle.
+ */
+function checkFrontmatterSafety(
+  path: string,
+  data: Record<string, unknown>,
+  report: Report,
+): Array<ReadonlyArray<string | number>> {
+  const privateValue = field(data, 'private');
+  if (privateValue !== undefined && typeof privateValue !== 'boolean') {
+    report('private-type-invalid', path, '`private` doit être un booléen YAML (`true` ou `false`) : toute autre valeur est une erreur, jamais un contenu public.');
+  }
+  if (Object.keys(data).some(isPrivateLookalike)) {
+    report('private-key-suspect', path, 'Une clé ne diffère de `private` que par la casse, des espaces, `_` ou `-` : elle ne protège rien.');
+  }
+  const gps = isRecord(data.iptc) ? data.iptc.gps : undefined;
+  if (isRecord(gps) && (hasExcessivePrecision(gps.lat) || hasExcessivePrecision(gps.lng))) {
+    report('gps-precision-excessive', path, '`iptc.gps` a plus de 2 décimales (≈ 1,1 km) : une position précise publiée est irréversible (§1.12).');
+  }
+
+  const folder = dirname(path);
+  const flagged: Array<ReadonlyArray<string | number>> = [];
+  const escapesRoot = (reference: string) => resolveReference(folder, reference) === null;
+  const checkUrl = (value: unknown, at: ReadonlyArray<string | number>, options: UrlFieldOptions = {}) => {
+    if (typeof value !== 'string') return;
+    const problem = urlFieldProblem(value, { ...options, escapesRoot });
+    if (problem === null) return;
+    report(problem, path, urlProblemMessage(`\`${fieldLabel(at)}\``, value, problem));
+    flagged.push(at);
+  };
+
+  checkUrl(field(data, 'cover'), ['cover']);
+  const images = field(data, 'images');
+  if (Array.isArray(images)) {
+    images.forEach((entry, i) => {
+      if (isRecord(entry)) checkUrl(entry.url, ['images', i, 'url']);
+      else checkUrl(entry, ['images', i]);
+    });
+  }
+  const files = field(data, 'files');
+  if (Array.isArray(files)) {
+    files.forEach((entry, i) => {
+      if (isRecord(entry)) checkUrl(entry.url, ['files', i, 'url']);
+    });
+  }
+  const attachments = field(data, 'attachments');
+  if (Array.isArray(attachments)) {
+    attachments.forEach((attachment, i) => {
+      const file = isRecord(attachment) ? attachment.file : undefined;
+      if (typeof file === 'string' && referenceProblem(file, escapesRoot) !== null) {
+        report('reference-unsafe', path, urlProblemMessage(`\`attachments[${i}].file\``, file, 'reference-unsafe'));
+        flagged.push(['attachments', i, 'file']);
+      }
+    });
+  }
+  const embeds = field(data, 'embeds');
+  if (Array.isArray(embeds)) {
+    embeds.forEach((embed, i) => {
+      if (!isRecord(embed)) return;
+      checkUrl(embed.url, ['embeds', i, 'url'], { httpOnly: true });
+      checkUrl(embed.poster, ['embeds', i, 'poster']);
+    });
+  }
+  return flagged;
+}
+
+/** Règles 15 et 17 sur les entrées d'un manifeste : le diagnostic porte sur `images.json`. */
+function checkManifestSafety(path: string, document: ImagesManifestDocument, report: Report): void {
+  const folder = dirname(path);
+  const escapesRoot = (reference: string) => resolveReference(folder, reference) === null;
+  const check = (value: string | null, label: string) => {
+    const problem = value === null ? null : urlFieldProblem(value, { escapesRoot });
+    if (value !== null && problem !== null) report(problem, path, urlProblemMessage(label, value, problem));
+  };
+  document.images.forEach((entry, i) => check(manifestEntryUrl(entry), `\`images[${i}]\``));
+  document.files?.forEach((entry, i) => {
+    check(isRecord(entry) && typeof entry.url === 'string' ? entry.url : null, `\`files[${i}].url\``);
+  });
 }
 
 /**
@@ -453,19 +554,7 @@ export async function validateSnapshot(
     }
     const images = document?.images ?? null;
     manifests.set(dirname(path), images);
-    if (document !== null) {
-      // Règles 15 et 17 sur les entrées du manifeste : le diagnostic porte sur `images.json`.
-      const folder = dirname(path);
-      const escapesRoot = (reference: string) => resolveReference(folder, reference) === null;
-      const check = (value: string | null, label: string, options: UrlFieldOptions = {}) => {
-        const problem = value === null ? null : urlFieldProblem(value, { ...options, escapesRoot });
-        if (value !== null && problem !== null) push(problem, path, urlProblemMessage(label, value, problem));
-      };
-      document.images.forEach((entry, i) => check(manifestEntryUrl(entry), `\`images[${i}]\``));
-      document.files?.forEach((entry, i) => {
-        check(isRecord(entry) && typeof entry.url === 'string' ? entry.url : null, `\`files[${i}].url\``);
-      });
-    }
+    if (document !== null) checkManifestSafety(path, document, push);
     if (images === null) {
       push(
         'images-json-invalid',
@@ -508,14 +597,7 @@ export async function validateSnapshot(
 
   // `index-mdx-forbidden` et règle 16 : le chemin seul décide, l'état de l'entrée
   // n'y change rien et le fichier n'est pas lu.
-  for (const entry of scoped) {
-    if (entry.kind === 'content' && isForbiddenIndexFile(basename(entry.path))) {
-      push('index-mdx-forbidden', entry.path, 'MDX est du code exécutable : seul `index.md` (ou `index.<lang>.md`) porte une série (§1.12).');
-    }
-    if (entry.kind === 'media' && isActiveContentPath(entry.path)) {
-      push('attachment-active-content', entry.path, 'Document joint de contenu actif : à servir de façon isolée (§1.12).');
-    }
-  }
+  for (const entry of scoped) checkPathSafety(entry, push);
 
   // `media-nested` et `media-orphan` ne regardent que les segments sous la racine.
   for (const entry of scoped) {
@@ -542,17 +624,7 @@ export async function validateSnapshot(
       push('type-invalid', path, `\`type\` vaut « ${preview(type)} » : attendu \`series\` ou \`section\`.`);
     }
     const section = type === 'section';
-    const privateValue = field(data, 'private');
-    if (privateValue !== undefined && typeof privateValue !== 'boolean') {
-      push('private-type-invalid', path, '`private` doit être un booléen YAML (`true` ou `false`) : toute autre valeur est une erreur, jamais un contenu public.');
-    }
-    if (Object.keys(data).some(isPrivateLookalike)) {
-      push('private-key-suspect', path, 'Une clé ne diffère de `private` que par la casse, des espaces, `_` ou `-` : elle ne protège rien.');
-    }
-    const gps = isRecord(data.iptc) ? data.iptc.gps : undefined;
-    if (isRecord(gps) && (hasExcessivePrecision(gps.lat) || hasExcessivePrecision(gps.lng))) {
-      push('gps-precision-excessive', path, '`iptc.gps` a plus de 2 décimales (≈ 1,1 km) : une position précise publiée est irréversible (§1.12).');
-    }
+    const flagged = checkFrontmatterSafety(path, data, push);
     const title = field(data, 'title');
     if (typeof title !== 'string' || title.length === 0) push('title-missing', path, '`title` absent ou vide.');
     const date = field(data, 'date');
@@ -564,24 +636,11 @@ export async function validateSnapshot(
       push('date-invalid', path, `\`date\` n'est pas une date ISO 8601 valide : « ${preview(date)} ».`);
     }
 
-    // Règles 15 et 17 : une valeur refusée ne subit aucun autre contrôle, et un
-    // seul diagnostic la désigne. `flagged` retient les chemins des valeurs
-    // refusées pour que `x-schema-invalid` ne les redouble pas.
-    const flagged: Array<ReadonlyArray<string | number>> = [];
-    const escapesRoot = (reference: string) => resolveReference(folder, reference) === null;
-    const checkUrl = (value: unknown, at: ReadonlyArray<string | number>, options: UrlFieldOptions = {}): boolean => {
-      if (typeof value !== 'string') return false;
-      const problem = urlFieldProblem(value, { ...options, escapesRoot });
-      if (problem === null) return false;
-      push(problem, path, urlProblemMessage(`\`${fieldLabel(at)}\``, value, problem));
-      flagged.push(at);
-      return true;
-    };
-
     // Deux règles indépendantes, qui se cumulent (règle 10) : l'extension pour
     // `cover-not-image`, l'existence pour `cover-not-found`.
     const cover = field(data, 'cover');
-    const coverRefused = checkUrl(cover, ['cover']);
+    // `flagged` : les valeurs refusées, que `x-schema-invalid` ne redouble pas non plus.
+    const coverRefused = flagged.some((at) => at[0] === 'cover');
     if (!coverRefused && typeof cover === 'string' && isRelativeReference(cover)) {
       const target = resolveReference(folder, cover);
       const manifest = manifests.get(folder);
@@ -596,21 +655,8 @@ export async function validateSnapshot(
       }
     }
 
-    const images = field(data, 'images');
-    if (images !== undefined && byPath.has(joinPath(folder, 'images.json'))) {
+    if (field(data, 'images') !== undefined && byPath.has(joinPath(folder, 'images.json'))) {
       push('images-conflict', path, '`images:` du frontmatter et `images.json` dans la même série.');
-    }
-    if (Array.isArray(images)) {
-      images.forEach((entry, i) => {
-        if (isRecord(entry)) checkUrl(entry.url, ['images', i, 'url']);
-        else checkUrl(entry, ['images', i]);
-      });
-    }
-    const files = field(data, 'files');
-    if (Array.isArray(files)) {
-      files.forEach((entry, i) => {
-        if (isRecord(entry)) checkUrl(entry.url, ['files', i, 'url']);
-      });
     }
 
     const attachments = field(data, 'attachments');
@@ -618,11 +664,7 @@ export async function validateSnapshot(
       const mediaDir = joinPath(folder, 'media');
       for (const [i, attachment] of attachments.entries()) {
         const file = isRecord(attachment) ? attachment.file : undefined;
-        if (typeof file === 'string' && referenceProblem(file, escapesRoot) !== null) {
-          push('reference-unsafe', path, urlProblemMessage(`\`attachments[${i}].file\``, file, 'reference-unsafe'));
-          flagged.push(['attachments', i, 'file']);
-          continue;
-        }
+        if (flagged.some((at) => at[0] === 'attachments' && at[1] === i)) continue;
         const target = typeof file === 'string' && isRelativeReference(file) ? resolveReference(folder, file) : null;
         if (target === null || dirname(target) !== mediaDir || !byPath.has(target)) {
           push('attachment-not-found', path, `Pièce jointe « ${preview(file)} » absente de \`media/\`.`);
@@ -639,10 +681,6 @@ export async function validateSnapshot(
       embeds.forEach((embed, i) => {
         if (!isRecord(embed) || typeof embed.url !== 'string' || embed.url === '') {
           push('embed-url-missing', path, `\`embeds[${i}]\` sans \`url\`.`);
-        }
-        if (isRecord(embed)) {
-          checkUrl(embed.url, ['embeds', i, 'url'], { httpOnly: true });
-          checkUrl(embed.poster, ['embeds', i, 'poster']);
         }
       });
     }
@@ -667,6 +705,42 @@ export async function validateSnapshot(
         push('x-schema-invalid', path, `Champs refusés par le schéma du build : ${detail}.`);
       }
     }
+  }
+
+  // ── Publié hors des racines jugées ────────────────────────────────────────
+  // Poser un `hyperfocale.json` ne doit rien soustraire à §1.12 : les pages et
+  // les fichiers hors racines que garde la projection se publient toujours. Les
+  // règles de série n'y valent pas ; les codes sont préfixés `x-`, la spec
+  // (§4.10) n'en émettant aucun là. Une racine `other` n'est pas jugée (§1.13).
+  if (options.roots === undefined && declared !== undefined) {
+    const report: Report = (code, path, message) =>
+      diagnostics.push({ ...diagnostic(code, path, message), code: `x-${code}` });
+    const dropped = outsideRoots(retained, declared.roots);
+    const published = retained.filter((entry) => {
+      const kind = rootOfPath(entry.path, declared.roots)?.kind;
+      return (kind === 'pages' || kind === undefined) && !dropped(entry.path);
+    });
+    await mapConcurrent(published, concurrency, async (entry) => {
+      const { path } = entry;
+      checkPathSafety(entry, report);
+      const index = isIndexFile(basename(path));
+      if ((!index && basename(path) !== 'images.json') || !readable(path)) return;
+      if (oversize(path)) {
+        if (index) report('frontmatter-invalid', path, `Fichier de plus de ${MAX_READ_BYTES} octets, non lu : rien ne peut y être vérifié (§1.12).`);
+        return;
+      }
+      const content = await readVerified(path);
+      if (content === null) return;
+      if (!index) {
+        const document = parseManifest(content);
+        if (document !== null) checkManifestSafety(path, document, report);
+        return;
+      }
+      // Une page sans frontmatter est licite ; un frontmatter illisible ne se vérifie pas.
+      const result = parseFrontmatter(content);
+      if (result.status === 'invalid') report('frontmatter-invalid', path, `Frontmatter illisible : ${result.reason}.`);
+      else if (result.status === 'ok') checkFrontmatterSafety(path, result.data, report);
+    });
   }
 
   return finalizeDiagnostics(diagnostics);
