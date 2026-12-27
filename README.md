@@ -7,7 +7,7 @@
 
 > Transformez un dossier de photos en galerie complète — routes, pagination, lightbox et thème — sans écrire une seule page Astro.
 
-> **Spec** : [`izo/hyperfocale-spec`](https://github.com/izo/hyperfocale-spec), **2.17-draft**. Depuis la v0.20.0, le plugin couvre la v2.11 (et la spec en suit les évolutions jusqu'à la 2.17 : l'alignement est sous « Non publié » du CHANGELOG, et ce que les tests de conformité en vérifient — comme ce qu'ils n'exercent pas — est dit sous *Ingestion → Conformité*) : les originaux (§1.9) sont ignorés — ni galerie, ni pièce jointe, ni fichier copié au build —, la garde les retire du snapshot publié (§4.11), et le profil `project` (G.12) avait son preset, retiré en 0.25.0. Un dossier de travail se publie toujours par export, jamais tel quel (G.12).
+> **Spec** : [`izo/hyperfocale-spec`](https://github.com/izo/hyperfocale-spec), **2.19-draft**. Depuis la v0.20.0, le plugin couvre la v2.11 (et en suit les évolutions jusqu'à la 2.17, plus les dossiers synchronisés de la 2.19 : l'alignement est sous « Non publié » du CHANGELOG, et ce que les tests de conformité en vérifient — comme ce qu'ils n'exercent pas — est dit sous *Ingestion → Conformité*) : les originaux (§1.9) sont ignorés — ni galerie, ni pièce jointe, ni fichier copié au build —, la garde les retire du snapshot publié (§4.11), et le profil `project` (G.12) avait son preset, retiré en 0.25.0. Un dossier de travail se publie toujours par export, jamais tel quel (G.12).
 
 Plugin d'intégration **Astro 7** pour sites de photographie. Ajoute en une ligne de config un système complet de **séries photo** : content collection, routes automatiques, composants, helpers TypeScript et thème CSS configurable.
 

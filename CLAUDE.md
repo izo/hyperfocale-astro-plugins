@@ -109,6 +109,7 @@ Déclaré dans `package.json` : `"bin": { "hyperfocale": "./dist/cli/init.js" }`
 | `import { ... } from '@regrets/hyperfocale/ingest'` | `src/ingest/index.ts` — contrat d'ingestion, agnostique (WebCrypto) |
 | `import { ... } from '@regrets/hyperfocale/ingest/fs'` | `src/ingest/fs.ts` — `FilesystemProvider`, `hashFile`, `materializeSnapshot` (Node) |
 | `import { ... } from '@regrets/hyperfocale/ingest/dropbox'` | `src/ingest/dropbox.ts` — client, provider, webhook (fetch + WebCrypto) |
+| `import { ... } from '@regrets/hyperfocale/ingest/icloud'` | `src/ingest/icloud.ts` — `ICloudDriveProvider`, `iCloudDrivePath` (Node, macOS) |
 | `import { ... } from '@regrets/hyperfocale/ingest/webdav'` | `src/ingest/webdav.ts` — `WebDAVProvider` (fetch) |
 | `npx hyperfocale [init\|validate\|snapshot\|diff]` | `src/cli/init.ts` — CLI |
 
@@ -116,7 +117,7 @@ Les **vocabulaires** du schéma — `CONTENT_TYPES`, `ATTACHMENT_KINDS`, `EMBED_
 
 ## Ingestion — invariants
 
-- **Frontières** : `./ingest`, `./ingest/dropbox` et `./ingest/webdav` n'importent aucun module `node:*` (importables dans un Worker) ; seul `./ingest/fs` touche Node. L'entrée racine n'importe rien de `src/ingest/`. `tests/unit/ingest/exports.test.ts` le vérifie sur les sources et sur `dist/` — tsup retire le préfixe `node:` au bundle, le test regarde aussi les noms nus.
+- **Frontières** : `./ingest`, `./ingest/dropbox` et `./ingest/webdav` n'importent aucun module `node:*` (importables dans un Worker) ; seuls `./ingest/fs` et `./ingest/icloud` touchent Node. L'entrée racine n'importe rien de `src/ingest/`. `tests/unit/ingest/exports.test.ts` le vérifie sur les sources et sur `dist/` — tsup retire le préfixe `node:` au bundle, le test regarde aussi les noms nus.
 - **La spec fait foi** (`izo/hyperfocale-spec`, couche 4, §4.1–4.13) et ses fixtures sont normatives : `tests/unit/ingest/conformance.test.ts` les parcourt toutes. Une évolution du contrat se fait dans la spec, puis `npm run fixtures:sync -- --ref <ref>` ; ne jamais éditer `tests/fixtures/spec-ingestion/` ni `tests/fixtures/spec-format/` à la main (`npm run fixtures:check` le détecte).
 - **Diagnostics** : triplet `code` + `severity` + `path` (`""` pour le snapshot entier), un seul par couple `(code, path)`. Un contrôle hors contrat se code `x-*` et reste **optionnel** : `x-schema-invalid` (violations de `baseSeriesSchema`) n'est produit qu'avec `astroSchema: true`, sinon la sortie diverge des fixtures et des autres implémentations.
 - **Frontmatter** : YAML 1.2 *core* (une date reste une chaîne), pas le schéma par défaut de js-yaml qu'emploie Astro — la validation juge le texte écrit.
