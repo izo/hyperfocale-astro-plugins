@@ -1,10 +1,14 @@
 {
-  "description": "Mêmes diagnostics avec des racines de validation configurées : elles disent quel format est jugé, elles ne bornent pas les contrôles de sécurité.",
+  "description": "Racines de validation configurées, `pages` comprise comme le font les sites : elles disent quel format est jugé (`title` de `pages/p/index.md`), elles ne bornent pas les contrôles de sécurité, et un `.md` de page qui n'est pas un index reste lu pour eux seuls.",
   "corpus": "security-roots",
   "roots": [
     {
       "path": "archives",
       "dateRequired": true
+    },
+    {
+      "path": "pages",
+      "dateRequired": false
     }
   ],
   "expected": [
@@ -59,7 +63,17 @@
       "path": "oubliee/index.md"
     },
     {
+      "code": "url-scheme-forbidden",
+      "severity": "error",
+      "path": "pages/bio.md"
+    },
+    {
       "code": "private-type-invalid",
+      "severity": "error",
+      "path": "pages/p/index.md"
+    },
+    {
+      "code": "title-missing",
       "severity": "error",
       "path": "pages/p/index.md"
     },
@@ -67,6 +81,11 @@
       "code": "url-scheme-forbidden",
       "severity": "error",
       "path": "pages/p/index.md"
+    },
+    {
+      "code": "private-type-invalid",
+      "severity": "error",
+      "path": "pages/p/media/index.md"
     }
   ]
 }

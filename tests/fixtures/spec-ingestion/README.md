@@ -48,7 +48,7 @@ Arborescence d'entrée. Un provider filesystem la parcourt récursivement ; chaq
 | `responses` | dossier de retour `_responses/` à la racine du corpus (§4.2, v2.18) : `poll.json` et son rendu `poll.md` n'entrent pas au snapshot, qui ne compte que les trois fichiers de la série ; la série porte `private: true` et un bloc `delivery:` (G.13), que la couche 4 ne valide pas | aucun |
 | `roots` | racines de validation (`validation/roots.json`, `validation/roots-default.json`) | selon la racine |
 | `galleries` | racines déclarées par `hyperfocale.json` (`series`, `pages`, `other`) et dossiers en `_` (§1.13, §4.2) | aucun |
-| `security-roots` | contrôles de sécurité *(v2.20, §4.10)* sur tout ce qui est publié : racines `pages` et `other`, `index.mdx` et média actif hors racines, `images.json`, dossier écarté qui n'en reçoit aucun | ceux de `validation/security-roots.json` |
+| `security-roots` | contrôles de sécurité *(v2.20, §4.10)* sur tout ce qui est publié : racines `pages` et `other`, `.md` de page qui n'est pas un index (`pages/bio.md`), `media/index.md` lu sous `pages` seulement, `index.mdx` et média actif hors racines, `images.json`, dossier écarté qui n'en reçoit aucun | ceux de `validation/security-roots.json` |
 | `conflicted-copy-folder` | dossier de série en copie de conflit (`voyage 2/`) | `conflicted-copy` + `slug-invalid` |
 | `invalid-<code>` | un corpus par diagnostic de validation `error` ou `warning` qui dépend du contenu | exactement `<code>` |
 | `cover-cumulative` | `cover` relatif vers un document joint absent : deux diagnostics sur le même fichier | `cover-not-found` + `cover-not-image` |

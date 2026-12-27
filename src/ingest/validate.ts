@@ -48,8 +48,8 @@ export interface ValidationRoot {
 export interface ValidateSnapshotOptions {
   /**
    * Lit les fichiers index et les `images.json` matérialisés : ceux des racines
-   * jugées et, avec un `hyperfocale.json`, tous ceux qui se publient, pour les
-   * contrôles de sécurité (§4.10).
+   * jugées et, avec un `hyperfocale.json`, tous ceux qui se publient, ainsi que
+   * les `.md` de ses racines `pages`, pour les contrôles de sécurité (§4.10).
    */
   readonly read: ReadFn;
   /**
@@ -246,7 +246,7 @@ function checkPathSafety(entry: SnapshotEntry, report: Report): void {
 }
 
 /**
- * Règles de §1.12 sur le frontmatter d'un fichier index. Rend les chemins des
+ * Règles de §1.12 sur le frontmatter d'un fichier index ou d'une page. Rend les chemins des
  * valeurs refusées (règles 15 et 17) : elles ne subissent aucun autre contrôle.
  */
 function checkFrontmatterSafety(
@@ -722,22 +722,29 @@ export async function validateSnapshot(
   // ── Contrôles de sécurité (§4.10) ─────────────────────────────────────────
   // Avec des racines déclarées, les règles de §1.12 portent sur toute entrée de
   // `publishable(target)`, quels que soient le genre de sa racine et les racines
-  // de l'appelant. Celles dont le format est jugé les ont subies plus haut ; les
-  // autres ne subissent qu'elles. Un dossier écarté n'en reçoit aucun.
+  // de l'appelant, et sous une racine `pages` sur tout `.md`, index ou non.
+  // Celles dont le format est jugé les ont subies plus haut ; le reste ne subit
+  // qu'elles. Un dossier écarté n'en reçoit aucun.
   if (declared !== undefined) {
     const dropped = outsideRoots(retained, declared.roots);
-    const published = retained.filter((entry) => rootOf(entry.path) === undefined && !dropped(entry.path));
+    const published = retained.filter((entry) => !dropped(entry.path));
     await mapConcurrent(published, concurrency, async (entry) => {
       const { path } = entry;
-      checkPathSafety(entry, push);
-      const index = isIndexFile(basename(path));
-      if ((!index && basename(path) !== 'images.json') || !readable(path)) return;
+      const judged = rootOf(path) !== undefined;
+      // `media/index.md` est classé `media` (§4.3) : ce n'est pas un index.
+      const index = entry.kind === 'content' && isIndexFile(basename(path));
+      // Une page n'a pas de nom imposé, et un `media/` ne la soustrait pas au build.
+      const page = !index && extensionOf(path) === 'md' && rootOfPath(path, declared.roots)?.kind === 'pages';
+      if (judged && !page) return;
+      if (!judged) checkPathSafety(entry, push);
+      const manifest = basename(path) === 'images.json';
+      if (!(index || page || manifest) || !readable(path)) return;
       let content: Uint8Array | string | null = null;
       if (!oversize(path)) {
         content = await readVerified(path);
         if (content === null) return;
       }
-      if (!index) {
+      if (manifest) {
         const document = content === null ? null : parseManifest(content);
         if (document !== null) checkManifestSafety(path, document, push);
         if (document?.images == null) push('images-json-invalid', path, INVALID_MANIFEST);

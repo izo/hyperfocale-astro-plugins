@@ -1,7 +1,7 @@
 {
   "format": "hyperfocale.snapshot",
   "version": 1,
-  "id": "sha256:d25a51967e7b10f76f327de3f1d3238f3d3ef7438fb2c8b29ae616bea5248ee8",
+  "id": "sha256:baacb3c58dd77a055940c3869031ebe2aec4b7a04c27253497111183de5a6145",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "complete": true,
   "entries": [
@@ -87,6 +87,15 @@
       }
     },
     {
+      "path": "news/x/media/index.md",
+      "kind": "media",
+      "size": 80,
+      "hashes": {
+        "dropbox": "84c7510a9e0bd83304d82c1eeaa9b8bd43a1a791d66aace8f44192819ddd3c3e",
+        "sha256": "bccbceb8ff726732d8f6cb53b22de9130a5f8b90fbb8267fec7cf4f4e82b3ff9"
+      }
+    },
+    {
       "path": "news/y/index.md",
       "kind": "content",
       "size": 168,
@@ -138,6 +147,15 @@
       "hashes": {
         "dropbox": "88c35cf3894f2bfd040c8a6f0c1e0dc271b22433291f4ab3d0362371a20b226c",
         "sha256": "4196d735289e61a55472a500d70e726056c35d7cfcbc12405175110752399728"
+      }
+    },
+    {
+      "path": "pages/p/media/index.md",
+      "kind": "media",
+      "size": 80,
+      "hashes": {
+        "dropbox": "84c7510a9e0bd83304d82c1eeaa9b8bd43a1a791d66aace8f44192819ddd3c3e",
+        "sha256": "bccbceb8ff726732d8f6cb53b22de9130a5f8b90fbb8267fec7cf4f4e82b3ff9"
       }
     }
   ]

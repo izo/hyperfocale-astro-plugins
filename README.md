@@ -1544,7 +1544,7 @@ Posé à la racine du corpus, il dit où le site lit ses séries et ses pages :
 }
 ```
 
-`kind` vaut `series`, `pages` (fichiers `.md`, ni série ni rubrique) ou `other` (publié sans que son format soit jugé). Un index hors de toute racine est signalé par `entry-outside-roots`. Pour que son dossier ne parte pas, passer les racines à `publishable` et à la garde — qui compte alors ses séries supprimées, et son `guard-snapshot-empty`, sur ce qui se publie : une racine retirée ou mal saisie ne les fait pas disparaître sans bruit :
+`kind` vaut `series`, `pages` (fichiers `.md`, ni série ni rubrique) ou `other` (publié sans que son format soit jugé). Un index hors de toute racine est signalé par `entry-outside-roots`, et son dossier ne reçoit aucun autre contrôle : la validation **suppose que le consommateur l'écarte**. Il faut donc lire le fichier et passer ses `roots` à `publishable` **et** à la garde (voir *Orchestration minimale*) — la garde compte alors ses séries supprimées, et son `guard-snapshot-empty`, sur ce qui se publie : une racine retirée ou mal saisie ne les fait pas disparaître sans bruit :
 
 ```ts
 const result = parseCorpusConfig(await source.read(CORPUS_CONFIG_FILE));
@@ -1554,9 +1554,9 @@ const published = await publishable(target, { roots });
 // puis guardChangeSet(changeSet, base, target, { read, policy, roots })
 ```
 
-Fichier absent : comportement antérieur.
+Fichier absent : comportement antérieur, ou les racines par défaut du site, à passer aux mêmes endroits.
 
-Le fichier ne soustrait rien à §1.12 : avec lui, les contrôles de sécurité (§4.10) portent sur tout ce qui se publie — racines `pages` et `other`, fichiers hors racines que garde la projection —, avec les codes de la spec (`index-mdx-forbidden`, `url-scheme-forbidden`, `images-json-invalid`…), et les `roots` passées à `validateSnapshot` ne les bornent pas. Un `.mdx` sous une racine `pages` qui n'est pas un index donne en plus `x-mdx-forbidden`. Les autres `.md` d'une page (`pages/bio.md`) ne sont pas lus, comme le veut la spec : leur frontmatter n'est contrôlé par rien.
+Le fichier ne soustrait rien à §1.12 : avec lui, les contrôles de sécurité (§4.10) portent sur tout ce qui se publie — racines `pages` et `other`, fichiers hors racines que garde la projection —, avec les codes de la spec (`index-mdx-forbidden`, `url-scheme-forbidden`, `images-json-invalid`…), et les `roots` passées à `validateSnapshot` ne les bornent pas. Un `.mdx` sous une racine `pages` qui n'est pas un index donne en plus `x-mdx-forbidden`. Sous une racine `pages`, tout `.md` subit ces contrôles, index ou non (`pages/bio.md`, et un `.md` sous `media/`), sans aucune règle de format. Ailleurs, seuls les fichiers index sont lus : un `media/index.md` est un média.
 
 Pour y écrire, passer par `writeResponse(provider, chemin, octets)` plutôt que par `provider.write()` : elle refuse tout chemin hors de `_responses/` (`ResponsePathError`) — une faute de chemin ne peut pas écrire dans une série. Un provider sans capacité d'écriture, ou un jeton Dropbox sans la portée `files.content.write`, lève `ResponseWriteUnsupportedError` : l'ingestion n'a besoin que de `files.metadata.read` et `files.content.read`, seule l'écriture de retour demande la portée de plus, et son absence ne doit jamais bloquer une publication.
 
@@ -1636,7 +1636,11 @@ const source = new WebDAVProvider({
 
 ```ts
 import { readFile, writeFile } from 'node:fs/promises';
-import { createSnapshot, diffSnapshots, guardChangeSet, memoizeRead, parseSnapshot, publishable, validateSnapshot } from '@regrets/hyperfocale/ingest';
+import {
+  CORPUS_CONFIG_FILE, createSnapshot, diffSnapshots, guardChangeSet, memoizeRead,
+  parseCorpusConfig, parseSnapshot, publishable, validateSnapshot,
+} from '@regrets/hyperfocale/ingest';
+import type { CorpusRoot } from '@regrets/hyperfocale/ingest';
 import { FilesystemProvider, materializeSnapshot } from '@regrets/hyperfocale/ingest/fs';
 import { DropboxClient, DropboxProvider } from '@regrets/hyperfocale/ingest/dropbox';
 
@@ -1658,14 +1662,29 @@ const target = await createSnapshot(listing.entries, {
   source: { provider: 'dropbox', revision: listing.revision },
 });
 
-// 2. Diff, validation, garde : une seule erreur, et rien n'est publié.
-//    Le diff va vers la projection publiable : les originaux (RAW, sidecars)
-//    restent dans la source, jamais dans le site (§4.11).
-const published = await publishable(target);
+// 2. Les racines du corpus (§1.13) : celles de `hyperfocale.json`, sinon celles
+//    du site. Un fichier illisible arrête tout, sans repli.
+const SITE_ROOTS: readonly CorpusRoot[] = [{ path: 'series', kind: 'series' }, { path: 'pages', kind: 'pages' }];
+const declared = target.entries.some((entry) => entry.path === CORPUS_CONFIG_FILE)
+  ? parseCorpusConfig(await readSource(CORPUS_CONFIG_FILE))
+  : null;
+if (declared?.status === 'invalid') throw new Error(`${CORPUS_CONFIG_FILE} : ${declared.reason}`);
+const roots = declared?.config.roots ?? SITE_ROOTS;
+
+// 3. Diff, validation, garde : une seule erreur, et rien n'est publié.
+//    Le diff va vers la projection publiable : ni les originaux (RAW, sidecars,
+//    §4.11) ni les dossiers hors racines n'arrivent dans le site. `publishable`
+//    et la garde reçoivent les mêmes `roots`.
+const published = await publishable(target, { roots });
 const changeSet = diffSnapshots(base, published);
 const diagnostics = [
-  ...(await validateSnapshot(target, { read: readSource, roots: [{ path: 'series' }] })),
+  // Avec le fichier, la validation en tire ses racines ; sans lui, on les donne.
+  ...(await validateSnapshot(target, {
+    read: readSource,
+    ...(declared === null ? { roots: roots.filter((root) => root.kind === 'series') } : {}),
+  })),
   ...(await guardChangeSet(changeSet, base, target, {
+    roots,
     read: (side, path) => (side === 'base' ? corpus.read(path) : readSource(path)),
     // Un seuil omis prend son défaut (§4.11) ; `null` le désactive.
     policy: { maxDeletedSeries: 5, maxDeletedMediaRatio: 0.2 },
@@ -1673,7 +1692,7 @@ const diagnostics = [
 ];
 if (diagnostics.some((d) => d.severity === 'error')) throw new Error('publication refusée');
 
-// 3. Matérialisation, puis le nouvel état publié. `astro build` lit `content/`
+// 4. Matérialisation, puis le nouvel état publié. `astro build` lit `content/`
 //    comme n'importe quel corpus Hyperfocale.
 await materializeSnapshot(changeSet, { targetDir: 'content', read: (path) => source.read(path) });
 await writeFile('.hyperfocale/snapshot.json', `${JSON.stringify(published, null, 2)}\n`);

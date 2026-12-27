@@ -1,5 +1,5 @@
 {
-  "description": "Contrôles de sécurité sur tout ce qui est publié : racines `pages` et `other`, dossiers hors racines sans `index.md`. Rien n'y est jugé sur le format (ni titre ni date), `pages/bio.md` n'est pas lu, et le dossier écarté `oubliee/` ne reçoit que `entry-outside-roots`.",
+  "description": "Contrôles de sécurité sur tout ce qui est publié : racines `pages` et `other`, dossiers hors racines sans `index.md`. Rien n'y est jugé sur le format (ni titre ni date). Sous la racine `pages`, tout `.md` est lu, index ou non (`pages/bio.md`, `pages/p/media/index.md`) ; dans la racine `other`, `news/x/media/index.md` est un média et n'est pas lu. Le dossier écarté `oubliee/` ne reçoit que `entry-outside-roots`.",
   "corpus": "security-roots",
   "expected": [
     {
@@ -53,6 +53,11 @@
       "path": "oubliee/index.md"
     },
     {
+      "code": "url-scheme-forbidden",
+      "severity": "error",
+      "path": "pages/bio.md"
+    },
+    {
       "code": "private-type-invalid",
       "severity": "error",
       "path": "pages/p/index.md"
@@ -61,6 +66,11 @@
       "code": "url-scheme-forbidden",
       "severity": "error",
       "path": "pages/p/index.md"
+    },
+    {
+      "code": "private-type-invalid",
+      "severity": "error",
+      "path": "pages/p/media/index.md"
     }
   ]
 }

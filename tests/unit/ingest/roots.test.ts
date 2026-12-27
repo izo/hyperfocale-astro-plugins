@@ -262,6 +262,49 @@ describe('contrôles de sécurité sur tout ce qui se publie (§4.10)', () => {
     expect(projection.entries).toHaveLength(snapshot.entries.length);
   });
 
+  it('sous une racine `pages`, tout `.md` est lu pour ces seuls contrôles', async () => {
+    const files = {
+      'hyperfocale.json': CONFIG,
+      'galleries/a/index.md': SERIE,
+      'pages/bio.md': PIEGE,
+      'pages/a/Notes.MD': '---\n: [\n---\n',
+      'pages/a/media/notes.md': PIEGE,
+      'pages/a/media/index.md': PIEGE,
+      'pages/mentions.md': 'sans frontmatter : ni titre ni date ne sont exigés',
+    };
+    const attendu = [
+      'error frontmatter-invalid pages/a/Notes.MD',
+      'error private-type-invalid pages/a/media/index.md',
+      'error url-scheme-forbidden pages/a/media/index.md',
+      'error private-type-invalid pages/a/media/notes.md',
+      'error url-scheme-forbidden pages/a/media/notes.md',
+      'error private-type-invalid pages/bio.md',
+      'error url-scheme-forbidden pages/bio.md',
+    ];
+    expect(codes(await validate(files))).toEqual(attendu);
+    // Racine `pages` jugée par l'appelant, comme le font les sites : seul le
+    // dossier `media/` sans index s'ajoute, aucune règle de format sur ces fichiers.
+    expect(codes(await validate(files, { roots: [{ path: 'galleries' }, { path: 'pages' }] }))).toEqual([
+      attendu[0],
+      'warning media-orphan pages/a/media',
+      ...attendu.slice(1),
+    ]);
+  });
+
+  it('hors des racines jugées et `pages`, `media/index.md` n\'est pas lu comme un index', async () => {
+    const diagnostics = await validate({
+      'hyperfocale.json': CONFIG,
+      'galleries/a/index.md': SERIE,
+      'galleries/a/media/index.md': PIEGE,
+      'news/n/media/index.md': PIEGE,
+      'news/n/media/notes.md': PIEGE,
+      'news/bio.md': PIEGE,
+      'egaree/media/index.md': PIEGE,
+      'media/index.md': PIEGE,
+    });
+    expect(codes(diagnostics)).toEqual([]);
+  });
+
   it('les racines de l\'appelant ne les bornent pas', async () => {
     const diagnostics = await validate(
       { 'hyperfocale.json': CONFIG, 'galleries/a/index.md': SERIE, 'news/n/index.md': PIEGE },
