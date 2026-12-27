@@ -50,7 +50,7 @@ const fromDist = (from: string, specifier: string) => resolve(dirname(from), spe
 const AGNOSTIC = ['index', 'dropbox', 'webdav'];
 
 describe('ingest — exports du paquet', () => {
-  it.each(['', '/fs', '/dropbox', '/webdav'])('./ingest%s est exporté avec ses types', (suffix) => {
+  it.each(['', '/fs', '/dropbox', '/webdav', '/icloud'])('./ingest%s est exporté avec ses types', (suffix) => {
     const file = suffix === '' ? 'index' : suffix.slice(1);
     expect(pkg.exports[`./ingest${suffix}`]).toEqual({
       types: `./dist/ingest/${file}.d.ts`,
@@ -58,7 +58,7 @@ describe('ingest — exports du paquet', () => {
     });
   });
 
-  it.each(['index', 'fs', 'dropbox', 'webdav'])('dist/ingest/%s.js et .d.ts existent (après build)', (file) => {
+  it.each(['index', 'fs', 'dropbox', 'webdav', 'icloud'])('dist/ingest/%s.js et .d.ts existent (après build)', (file) => {
     expect(existsSync(resolve(ROOT, 'dist/ingest', `${file}.js`))).toBe(true);
     expect(existsSync(resolve(ROOT, 'dist/ingest', `${file}.d.ts`))).toBe(true);
   });
@@ -68,7 +68,7 @@ describe('ingest — exports du paquet', () => {
   });
 });
 
-describe('ingest — aucun module node:* hors ./ingest/fs', () => {
+describe('ingest — aucun module node:* hors ./ingest/fs et ./ingest/icloud', () => {
   for (const name of AGNOSTIC) {
     it(`src/ingest/${name}.ts`, () => {
       const { external } = graph(resolve(ROOT, 'src/ingest', `${name}.ts`), fromSource);

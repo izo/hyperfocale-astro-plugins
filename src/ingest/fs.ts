@@ -132,6 +132,22 @@ export interface FilesystemProviderOptions {
   readonly hashCache?: boolean;
 }
 
+/** Marqueur iCloud d'un fichier non téléchargé, `.<nom>.icloud` (§4.8). */
+const ICLOUD_STUB = /^\.(.+)\.icloud$/s;
+
+/** Fichier relevé par le parcours, avant lecture — point d'extension d'un provider dérivé. */
+export interface ListedFile {
+  /** Chemin du contrat : relatif à la racine, NFC. */
+  readonly path: string;
+  /** Emplacement du fichier sous son nom réel. */
+  readonly abs: string;
+  /**
+   * Marqueur `.<nom>.icloud` qui tient la place du fichier : `abs` n'existe
+   * pas sur le disque.
+   */
+  readonly stub?: string;
+}
+
 /**
  * Provider filesystem : parcours récursif d'un dossier local.
  *
@@ -145,6 +161,10 @@ export interface FilesystemProviderOptions {
  *   entrée au snapshot, et signalé par `entry-symlink` (`warning`) dans
  *   `diagnostics`, sur le chemin du lien ; le listing reste complet. Un lien
  *   dont le chemin est exclu (§4.2) reste muet.
+ * - Marqueur iCloud (§4.8) : `.<nom>.icloud` est l'entrée `<nom>`, `state:
+ *   'placeholder'`, sans empreinte et de taille `0` — celle du marqueur n'est
+ *   pas celle du fichier —, avant les exclusions. Si `<nom>` existe aussi, lui
+ *   seul compte. Lire un tel chemin échoue.
  * - Une erreur de lecture n'interrompt pas le parcours : l'entrée manque, et
  *   le listing est déclaré `complete: false` — donc impubliable. `problems`
  *   dit pourquoi.
@@ -152,9 +172,9 @@ export interface FilesystemProviderOptions {
  *   `..`, ou lien symbolique.
  */
 export class FilesystemProvider implements ContentProvider {
-  readonly type = 'filesystem';
+  readonly type: string = 'filesystem';
   readonly capabilities: ProviderCapabilities;
-  private readonly root: string;
+  protected readonly root: string;
   private readonly ignore: readonly ExclusionRule[];
   private readonly algorithms: readonly LocalHashAlgorithm[];
   private readonly concurrency: number;
@@ -164,6 +184,8 @@ export class FilesystemProvider implements ContentProvider {
   // Chemin sur le disque de chaque entrée du dernier listing — il peut différer
   // du chemin NFC du contrat sur un filesystem sensible à la normalisation.
   private onDisk = new Map<string, string>();
+  // Entrées du dernier listing qui n'ont qu'un marqueur iCloud sur le disque.
+  private readonly stubs = new Set<string>();
 
   constructor(options: FilesystemProviderOptions) {
     this.root = options.root;
@@ -188,7 +210,7 @@ export class FilesystemProvider implements ContentProvider {
   async list(opts: ProviderCallOptions = {}): Promise<ProviderListing> {
     const problems: ListingProblem[] = [];
     const diagnostics: Diagnostic[] = [];
-    const files: Array<{ path: string; abs: string }> = [];
+    const files: ListedFile[] = [];
     const excluded = (path: string) => isExcluded(path, this.ignore) || isExcluded(`${path}/`, this.ignore);
 
     // `rawDir` : chemin tel que sur le disque (un filesystem Linux distingue NFC
@@ -203,6 +225,7 @@ export class FilesystemProvider implements ContentProvider {
         problems.push({ path: relDir, reason: `dossier illisible (${(err as Error).message})` });
         return;
       }
+      const names = new Set(dirents.filter((d) => d.isFile()).map((d) => d.name.normalize('NFC')));
       for (const dirent of dirents) {
         const path = (relDir === '' ? dirent.name : `${relDir}/${dirent.name}`).normalize('NFC');
         const raw = join(rawDir, dirent.name);
@@ -215,26 +238,26 @@ export class FilesystemProvider implements ContentProvider {
           if (!excluded(path)) diagnostics.push(symlinkDiagnostic(path));
           continue;
         }
-        if (dirent.isFile() && !isExcluded(path, this.ignore)) files.push({ path, abs });
+        if (!dirent.isFile()) continue;
+        const real = ICLOUD_STUB.exec(dirent.name)?.[1];
+        if (real !== undefined && names.has(real.normalize('NFC'))) continue;
+        // Les exclusions jugent le nom sous lequel l'entrée est listée.
+        const name = (real ?? dirent.name).normalize('NFC');
+        const filePath = relDir === '' ? name : `${relDir}/${name}`;
+        if (isExcluded(filePath, this.ignore)) continue;
+        files.push(real === undefined ? { path: filePath, abs } : { path: filePath, abs: join(this.root, rawDir, real), stub: abs });
       }
     };
+    this.stubs.clear();
     await walk('', '');
 
-    const entries = await mapConcurrent(files, this.concurrency, async ({ path, abs }) => {
+    const entries = await mapConcurrent(files, this.concurrency, async (file) => {
       opts.signal?.throwIfAborted();
       try {
-        const info = await stat(abs);
-        const modifiedAt = info.mtime.toISOString();
-        const cached = this.useHashCache ? this.hashes.get(path) : undefined;
-        if (cached !== undefined && cached.size === info.size && cached.modifiedAt === modifiedAt) {
-          return { path, kind: classifyPath(path), size: cached.size, hashes: { ...cached.hashes }, modifiedAt } as SnapshotEntry;
-        }
-        const { size, hashes } = await hashFile(abs, this.algorithms);
-        // Un fichier modifié pendant la lecture n'est pas retenu : sa taille a changé.
-        if (this.useHashCache && size === info.size) this.hashes.set(path, { size, modifiedAt, hashes: { ...hashes } });
-        return { path, kind: classifyPath(path), size, hashes, modifiedAt } as SnapshotEntry;
+        return await this.entryFor(file, opts);
       } catch (err) {
-        problems.push({ path, reason: `fichier illisible (${(err as Error).message})` });
+        opts.signal?.throwIfAborted();
+        problems.push({ path: file.path, reason: `fichier illisible (${(err as Error).message})` });
         return null;
       }
     });
@@ -262,6 +285,30 @@ export class FilesystemProvider implements ContentProvider {
     };
   }
 
+  /** Entrée de snapshot d'un fichier relevé. Point d'extension ; lève si le fichier est illisible. */
+  protected async entryFor({ path, abs, stub }: ListedFile, _opts: ProviderCallOptions): Promise<SnapshotEntry> {
+    if (stub !== undefined) {
+      const marker = await lstat(stub);
+      this.stubs.add(path);
+      return { path, kind: classifyPath(path), size: 0, modifiedAt: marker.mtime.toISOString(), state: 'placeholder' };
+    }
+    const info = await stat(abs);
+    const modifiedAt = info.mtime.toISOString();
+    const cached = this.useHashCache ? this.hashes.get(path) : undefined;
+    if (cached !== undefined && cached.size === info.size && cached.modifiedAt === modifiedAt) {
+      return { path, kind: classifyPath(path), size: cached.size, hashes: { ...cached.hashes }, modifiedAt };
+    }
+    const { size, hashes } = await this.hashContent(abs);
+    // Un fichier modifié pendant la lecture n'est pas retenu : sa taille a changé.
+    if (this.useHashCache && size === info.size) this.hashes.set(path, { size, modifiedAt, hashes: { ...hashes } });
+    return { path, kind: classifyPath(path), size, hashes, modifiedAt };
+  }
+
+  /** Taille et empreintes d'un fichier du listing. Point d'extension. */
+  protected hashContent(abs: string): Promise<{ size: number; hashes: HashMap }> {
+    return hashFile(abs, this.algorithms);
+  }
+
   /** Chemin absolu confiné à `root` : aucun composant sous `root` n'est un lien. */
   private async confined(path: string): Promise<string> {
     const abs = resolveInside(this.root, path);
@@ -277,6 +324,9 @@ export class FilesystemProvider implements ContentProvider {
     // Le chemin du listing garde son nom sur disque (NFC ou non) : on le confine
     // tel quel, composant par composant — un dossier intermédiaire remplacé par
     // un lien depuis le listing est refusé comme le fichier final (§4.0).
+    if (this.stubs.has(path)) {
+      throw new Error(`[hyperfocale] « ${path} » n'est pas téléchargé : seul son marqueur iCloud est sur le disque.`);
+    }
     const listed = this.onDisk.get(path);
     let abs: string;
     if (listed === undefined) {
@@ -313,6 +363,7 @@ export class FilesystemProvider implements ContentProvider {
     const abs = await this.confined(path);
     await writeAtomic(abs, bytes);
     this.hashes.delete(path);
+    this.stubs.delete(path);
     const info = await stat(abs);
     return {
       path,

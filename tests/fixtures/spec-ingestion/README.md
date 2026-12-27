@@ -17,7 +17,7 @@ fixtures/ingestion/
 ├── guard/<cas>.json           diagnostics attendus de la garde de publication
 ├── snapshot-id/<cas>.json     identifiant attendu d'une liste d'entrées
 ├── paths/<cas>.json           normalisation, validité, exclusion, classification, collisions
-├── providers/<cas>.json       comportement d'un provider filesystem à l'énumération (liens symboliques, dossier de retour)
+├── providers/<cas>.json       comportement d'un provider filesystem à l'énumération (liens symboliques, dossier de retour, marqueur iCloud)
 └── hashes/vectors.json        vecteurs de hash sha256 et dropbox
 ```
 
@@ -97,7 +97,7 @@ Projection publiable (§4.11) : le snapshot **sans `source`** et sans ses entré
 
 Comparaison : `format`, `version`, `base`, `target` à l'identique ; `added`, `modified`, `deleted`, `moved` égaux en profondeur, dans l'ordre (§4.7, règle 6), les entrées étant comparées comme objets JSON complets (`identity` et `modifiedAt` compris) ; `diagnostics` par `code` + `severity` + `path`.
 
-**Propriété de recomposition** (§4.8, *snapshot reconstruit depuis un état*) : pour toute fixture avec `base` non nul, `apply(base, expected)` — les entrées de `base`, moins les `deleted`, les `before` des `moved` et des `modified`, plus les `added` et les `after` des `moved` et des `modified`, triées dans l'ordre canonique — redonne exactement les entrées de `target`. Seule `hash-preference` ne se compare que sur `path`, `kind` et `size` : une entrée jugée inchangée garde sa version de `base`, y compris quand un algorithme que la comparaison n'a pas retenu diverge.
+**Propriété de recomposition** (§4.8, *snapshot reconstruit depuis un état*) : pour toute fixture avec `base` non nul, `apply(base, expected)` — les entrées de `base`, moins les `deleted`, les `before` des `moved` et des `modified`, plus les `added` et les `after` des `moved` et des `modified`, triées dans l'ordre canonique — redonne exactement les entrées de `target`. Seules `hash-preference` et `provider-change` ne se comparent que sur `path`, `kind` et `size` : une entrée jugée inchangée garde sa version de `base`, y compris quand un algorithme que la comparaison n'a pas retenu diverge ou n'existe que d'un côté, et sans égard à `identity`.
 
 ### `guard/<cas>.json`
 
@@ -139,15 +139,17 @@ Pour chaque chaîne de `input`, dans le même ordre :
 
 ```json
 { "description": "…", "outside": [ { "path", "content" } ], "files": [ { "path", "content" } ],
-  "symlinks": [ { "path", "target" } ], "expected": { "entries": ["…"], "diagnostics": [ { "code", "severity", "path" } ] } }
+  "symlinks": [ { "path", "target" } ],
+  "expected": { "entries": ["…"], "placeholders": ["…"], "diagnostics": [ { "code", "severity", "path" } ] } }
 ```
 
-Un provider filesystem se teste sur un arbre que **le test crée** : un dépôt Git, une archive ou un checkout Windows ne conservent pas les liens symboliques de façon portable, et la fixture mentirait, comme pour les collisions de casse (voir plus bas). Le test crée, dans un dossier temporaire `T`, le corpus dans `T/corpus/` (`files`, chemins relatifs, contenu UTF-8), les fichiers de `outside` dans `T/outside/`, puis chaque lien de `symlinks` au chemin `path` (relatif au corpus) avec la cible `target` **écrite telle quelle** (relative au dossier du lien). Il énumère `T/corpus/` avec son provider. `expected.entries` est la liste, triée dans l'ordre canonique, des chemins qui entrent au snapshot ; `expected.diagnostics` les diagnostics du provider, comparés comme ceux de `validation/` (`code` + `severity` + `path`, triés). Une plateforme qui ne peut pas créer de lien symbolique saute le cas et le dit — sauf s'il n'en déclare aucun (`symlinks: []`), auquel cas il tourne partout.
+Un provider filesystem se teste sur un arbre que **le test crée** : un dépôt Git, une archive ou un checkout Windows ne conservent pas les liens symboliques de façon portable, et la fixture mentirait, comme pour les collisions de casse (voir plus bas). Le test crée, dans un dossier temporaire `T`, le corpus dans `T/corpus/` (`files`, chemins relatifs, contenu UTF-8), les fichiers de `outside` dans `T/outside/`, puis chaque lien de `symlinks` au chemin `path` (relatif au corpus) avec la cible `target` **écrite telle quelle** (relative au dossier du lien). Il énumère `T/corpus/` avec son provider. `expected.entries` est la liste, triée dans l'ordre canonique, des chemins qui entrent au snapshot ; `expected.diagnostics` les diagnostics du provider, comparés comme ceux de `validation/` (`code` + `severity` + `path`, triés). `expected.placeholders` *(v2.19, facultatif)* liste, dans le même ordre, ceux des `entries` qui sont en `state: "placeholder"` ; les autres sont matérialisées. Absent, aucune entrée n'est un `placeholder`. Les marqueurs `.<nom>.icloud` des fixtures sont de faux fichiers : leur matérialisation ne peut qu'échouer, et le test ne l'attend pas. Une plateforme qui ne peut pas créer de lien symbolique saute le cas et le dit — sauf s'il n'en déclare aucun (`symlinks: []`), auquel cas il tourne partout.
 
 | Cas | Ce qu'il couvre |
 |---|---|
 | `symlink` | liens symboliques : jamais suivis, signalés par `entry-symlink` (§4.0) |
 | `responses` | dossier de retour *(v2.18)* : rien de ce qui se trouve sous `_responses/` à la racine n'est énuméré, casse comprise, sans diagnostic ; `series/…/_responses/` et `_responses-2025/` le sont (§4.2) |
+| `icloud` | marqueur `.<nom>.icloud` *(v2.19)* : lu comme `<nom>` en `placeholder` avant les exclusions ; un chemin traduit exclu le reste ; `<nom>` présent l'emporte sur son marqueur (§4.8) |
 
 ### `hashes/vectors.json`
 
@@ -223,7 +225,7 @@ Aucune famille de fixtures ne décrit un lot de changements d'un provider (§4.8
 
 ## Diffs couverts
 
-`initial` (base `null`), `added`, `modified`, `deleted`, `moved-identity` (l'identité résout ce que le contenu laisserait ambigu), `moved-content`, `moved-and-modified`, `moved-identity-resized` (move par identité sans algorithme commun, taille ou `kind` changé : pas de `hash-incomparable`), `ambiguous`, `ambiguous-one-to-two` (1 supprimé : 2 ajoutés), `identity-duplicated` (identité portée par deux entrées : pas de move par identité), `incomparable` (changement de provider, taille différente, move par identité sans algorithme commun), `hash-preference` (sha256 > dropbox > `x-*` alphabétique), `mixed-algorithms` (algorithmes différents d'une paire : le premier commun décide, jamais un index sur une clé unique ; ambiguïté par deux algorithmes), `rename-series-folder` (N moves), `idempotence` (`diff(S, S)` vide, entrée `placeholder` comprise).
+`initial` (base `null`), `added`, `modified`, `deleted`, `moved-identity` (l'identité résout ce que le contenu laisserait ambigu), `moved-content`, `moved-and-modified`, `moved-identity-resized` (move par identité sans algorithme commun, taille ou `kind` changé : pas de `hash-incomparable`), `ambiguous`, `ambiguous-one-to-two` (1 supprimé : 2 ajoutés), `identity-duplicated` (identité portée par deux entrées : pas de move par identité), `provider-change` (nouvelle source qui partage `dropbox` : changeset vide malgré un autre `id` et la perte d'`identity`), `incomparable` (changement de provider, taille différente, move par identité sans algorithme commun), `hash-preference` (sha256 > dropbox > `x-*` alphabétique), `mixed-algorithms` (algorithmes différents d'une paire : le premier commun décide, jamais un index sur une clé unique ; ambiguïté par deux algorithmes), `rename-series-folder` (N moves), `idempotence` (`diff(S, S)` vide, entrée `placeholder` comprise).
 
 ## Provenance des valeurs attendues
 

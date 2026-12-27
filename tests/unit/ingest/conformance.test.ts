@@ -31,6 +31,7 @@ import {
 } from '../../../src/ingest/index.js';
 import type { ContentSnapshot, Diagnostic, SnapshotEntry, ValidationRoot } from '../../../src/ingest/index.js';
 import { FilesystemProvider, hashBytes } from '../../../src/ingest/fs.js';
+import { ICloudDriveProvider } from '../../../src/ingest/icloud.js';
 
 const FIXTURES = resolve(__dirname, '../../fixtures/spec-ingestion');
 
@@ -156,7 +157,8 @@ describe('fixtures — providers/ (§4.0)', () => {
   })();
 
   for (const [name, fixture] of cases('providers')) {
-    it.skipIf(!canSymlink)(`${name} — ${fixture.description}`, async () => {
+    // §4.12 : un cas sans lien tourne partout. Les deux providers lisent un dossier.
+    it.skipIf(!canSymlink && fixture.symlinks.length > 0).each([FilesystemProvider, ICloudDriveProvider])(`${name} (%o) — ${fixture.description}`, async (Provider) => {
       const dir = mkdtempSync(join(tmpdir(), 'hf-provider-fixture-'));
       try {
         const write = (base: string, files: Array<{ path: string; content: string }>) => {
@@ -172,8 +174,10 @@ describe('fixtures — providers/ (§4.0)', () => {
         for (const { path, target } of fixture.symlinks as Array<{ path: string; target: string }>) {
           symlinkSync(target, join(corpus, ...path.split('/')));
         }
-        const listing = await new FilesystemProvider({ root: corpus }).list();
+        const listing = await new Provider({ root: corpus }).list();
         expect(listing.entries.map((entry) => entry.path)).toEqual(fixture.expected.entries);
+        const placeholders = listing.entries.filter((entry) => entry.state === 'placeholder').map((entry) => entry.path);
+        expect(placeholders).toEqual(fixture.expected.placeholders ?? []);
         expect(triples(listing.diagnostics ?? [])).toEqual(fixture.expected.diagnostics);
       } finally {
         rmSync(dir, { recursive: true, force: true });
@@ -232,6 +236,26 @@ describe('fixtures — diff/ (§4.7)', () => {
       const { diagnostics: expectedDiagnostics, ...expectedRest } = fixture.expected;
       expect(rest).toEqual(expectedRest);
       expect(triples(diagnostics)).toEqual(triples(expectedDiagnostics));
+    });
+  }
+
+  // Recomposition (§4.8) : `apply(base, diff)` redonne target. Une entrée jugée
+  // inchangée garde sa version de base : ces deux cas ne se comparent qu'au
+  // chemin, à la classe et à la taille.
+  for (const [name, fixture] of cases('diff')) {
+    if (fixture.base === null) continue;
+    it(`${name} — recomposition`, () => {
+      const { deleted, moved, modified, added } = fixture.expected;
+      const gone = new Set([...deleted, ...moved.map((m: any) => m.before), ...modified.map((m: any) => m.before)].map((e: any) => e.path));
+      const entries: SnapshotEntry[] = [
+        ...fixture.base.entries.filter((e: SnapshotEntry) => !gone.has(e.path)),
+        ...added,
+        ...moved.map((m: any) => m.after),
+        ...modified.map((m: any) => m.after),
+      ].sort((a, b) => compareCanonical(a.path, b.path));
+      const loose = name === 'hash-preference' || name === 'provider-change';
+      const view = (list: SnapshotEntry[]) => (loose ? list.map(({ path, kind, size }) => ({ path, kind, size })) : list);
+      expect(view(entries)).toEqual(view(fixture.target.entries));
     });
   }
 });
