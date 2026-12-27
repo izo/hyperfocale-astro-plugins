@@ -1,0 +1,72 @@
+{
+  "format": "hyperfocale.snapshot",
+  "version": 1,
+  "id": "sha256:fa88789345efd4084eaee571e40cce4aeaf5be6f10cb0794469340518321a3b5",
+  "createdAt": "1970-01-01T00:00:00.000Z",
+  "complete": true,
+  "entries": [
+    {
+      "path": "egaree/index.md",
+      "kind": "content",
+      "size": 83,
+      "hashes": {
+        "dropbox": "65bb27079db7c8f3c5c655744947471faa4f512b681d2f7f8a4fb78493756559",
+        "sha256": "ade61f0a02a82646ca360055d6ad947c16c75ce5f644ebcf18769e5d0938a325"
+      }
+    },
+    {
+      "path": "egaree/media/01.jpg",
+      "kind": "media",
+      "size": 20,
+      "hashes": {
+        "dropbox": "3b5a72ac638ea81ddb7caea55c663f5e7d2e964baf7506b205bc5ff8fb3cadbc",
+        "sha256": "61d7d9b8ce4824b0b5c01ee19cb8426f276ddca373304537a3ceed019b6ed71b"
+      }
+    },
+    {
+      "path": "galleries/bretagne-2024/index.md",
+      "kind": "content",
+      "size": 88,
+      "hashes": {
+        "dropbox": "d4e6cd7f5ba1ae7186a055f3ddb123480a9a2ad6896276556712d5c62794a1fd",
+        "sha256": "90cbedcaefbbdaecdce2e896f130e0ede91460146f3b398dada33af1698addc0"
+      }
+    },
+    {
+      "path": "galleries/bretagne-2024/media/01.jpg",
+      "kind": "media",
+      "size": 37,
+      "hashes": {
+        "dropbox": "ad390799ef644cf45c088cef3127462ef1730284eae315ab618cf363737a8893",
+        "sha256": "6f60f589217a71f7cfbc3ec2f8d1d14e1e8eb55b74d72362f1f14ddc49ef4df4"
+      }
+    },
+    {
+      "path": "hyperfocale.json",
+      "kind": "other",
+      "size": 99,
+      "hashes": {
+        "dropbox": "00b45cc07beffbe538e089b1b0aaed44be53415c127951b4e1ce58ecaf49ec9d",
+        "sha256": "96e045c9af2d757c8a7f43df078c73e130f8b75500000bb505eb3d3c7fa1c685"
+      }
+    },
+    {
+      "path": "index.md",
+      "kind": "content",
+      "size": 39,
+      "hashes": {
+        "dropbox": "b8b93ac113ca8d81efb3db6dc5ac3f839a22800d1881c951a1736e99d31b1faf",
+        "sha256": "597ecff0b21440fd9f14775f110a7b74f99ec7d8e566b733871a708c843a8cdb"
+      }
+    },
+    {
+      "path": "portfolio/Projet_A/index.en.md",
+      "kind": "content",
+      "size": 58,
+      "hashes": {
+        "dropbox": "0bf4c80818c272a87a0485b319989d085a89b06065b827fd74cb1bd501f14281",
+        "sha256": "eef629a102192c91493cc7f783141869fb0693999031b27c1cb9b61ac2599f69"
+      }
+    }
+  ]
+}

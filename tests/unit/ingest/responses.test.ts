@@ -26,11 +26,14 @@ describe('dossier réservé', () => {
     expect(isResponsePath(pollResponsePath('series/mariage-2026'))).toBe(true);
   });
 
-  it('exclu par défaut, sans règle du consommateur, à la racine seulement et casse ignorée', () => {
+  it('exclu par défaut, sans règle du consommateur, casse ignorée', () => {
     for (const path of ['_responses/a/poll.json', '_responses', '_responses/', '_Responses/x', '_RESPONSES/a/poll.md']) {
       expect(isExcluded(path), path).toBe(true);
     }
-    for (const path of ['_responsesX/x', '_responses-2025/a', 'responses/poll.json', 'a/_responses/x', '_sondages/a.md']) {
+    // Le nom lui-même n'est réservé qu'à la racine ; ailleurs, c'est la règle
+    // des dossiers en `_` qui les écarte.
+    for (const path of ['a/_responses', 'responses/poll.json']) {
+      expect(isResponsePath(path), path).toBe(false);
       expect(isExcluded(path), path).toBe(false);
     }
   });

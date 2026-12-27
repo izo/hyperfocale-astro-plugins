@@ -23,7 +23,9 @@ import {
   dropboxContentHash,
   guardChangeSet,
   isExcluded,
+  isReservedName,
   normalizePath,
+  parseCorpusConfig,
   parseSnapshot,
   publishable,
   sha256Hex,
@@ -59,7 +61,7 @@ describe('fixtures de la spec — présence', () => {
     expect(source).toMatch(/^commit=[0-9a-f]{40}$/m);
   });
 
-  it.each(['corpora', 'snapshots', 'providers', 'publishable', 'validation', 'diff', 'guard', 'snapshot-id', 'paths', 'hashes'])('%s/ est présent', (dir) => {
+  it.each(['corpora', 'snapshots', 'providers', 'publishable', 'validation', 'diff', 'guard', 'snapshot-id', 'paths', 'hashes', 'roots'])('%s/ est présent', (dir) => {
     expect(existsSync(join(FIXTURES, dir))).toBe(true);
   });
 });
@@ -225,6 +227,48 @@ describe('fixtures — validation/ (§4.10)', () => {
       expect(triples(diagnostics)).toEqual(fixture.expected);
     });
   }
+});
+
+describe('fixtures — roots/ (§1.13)', () => {
+  const load = (name: string) => JSON.parse(readFileSync(join(FIXTURES, 'roots', `${name}.json`), 'utf-8'));
+
+  it.each(load('declaration').cases as any[])('declaration — $name', ({ file, expected }) => {
+    // `file: null` : le fichier est absent, il n'y a rien à lire.
+    if (file === null) return expect(expected.status).toBe('absent');
+    const result = parseCorpusConfig(file);
+    expect(
+      result.status === 'ok'
+        ? { status: 'declared', roots: result.config.roots, reserved: result.config.reserved }
+        : { status: 'invalid' },
+    ).toEqual(expected);
+  });
+
+  it('outside — fichiers index signalés et projection publiable', async () => {
+    const fixture = load('outside');
+    const dir = mkdtempSync(join(tmpdir(), 'hf-roots-fixture-'));
+    try {
+      for (const path of fixture.paths as string[]) {
+        mkdirSync(dirname(join(dir, path)), { recursive: true });
+        writeFileSync(join(dir, path), path === 'hyperfocale.json' ? fixture.file : '---\ntitle: "T"\ndate: 2024-01-01\n---\n');
+      }
+      const provider = new FilesystemProvider({ root: dir });
+      const listing = await provider.list();
+      const snapshot = await createSnapshot(listing.entries, { complete: listing.complete });
+      const diagnostics = await validateSnapshot(snapshot, { read: (path) => provider.read(path) });
+      expect(diagnostics.filter((d) => d.code === 'entry-outside-roots').map((d) => d.path)).toEqual(fixture.expected.flagged);
+      const config = parseCorpusConfig(fixture.file);
+      if (config.status !== 'ok') throw new Error(config.reason);
+      const projection = await publishable(snapshot, { roots: config.config.roots });
+      expect(projection.entries.map((entry) => entry.path)).toEqual(fixture.expected.published);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // Le plugin n'écrit pas de série : de `writing.json`, seuls les noms réservés le concernent.
+  it.each(load('writing').names as any[])('writing — « $name » réservé ou non', ({ name, reserved, expected }) => {
+    expect(isReservedName(name, reserved)).toBe(expected !== name);
+  });
 });
 
 describe('fixtures — diff/ (§4.7)', () => {

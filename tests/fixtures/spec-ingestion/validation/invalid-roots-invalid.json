@@ -1,0 +1,11 @@
+{
+  "description": "`hyperfocale.json` déclare un chemin qui sort du corpus : `roots-invalid`, et aucune règle de contenu n'est évaluée (la série sans `date` ne produit rien). Jamais de repli sur la racine `\"\"` du consommateur.",
+  "corpus": "invalid-roots-invalid",
+  "expected": [
+    {
+      "code": "roots-invalid",
+      "severity": "error",
+      "path": "hyperfocale.json"
+    }
+  ]
+}

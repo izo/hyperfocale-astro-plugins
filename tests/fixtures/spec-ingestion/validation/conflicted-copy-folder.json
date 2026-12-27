@@ -1,0 +1,22 @@
+{
+  "description": "Un dossier de série en copie de conflit reçoit `conflicted-copy` et, comme tout dossier porteur mal nommé, `slug-invalid` qui bloque.",
+  "corpus": "conflicted-copy-folder",
+  "roots": [
+    {
+      "path": "",
+      "dateRequired": true
+    }
+  ],
+  "expected": [
+    {
+      "code": "conflicted-copy",
+      "severity": "warning",
+      "path": "series/voyage 2"
+    },
+    {
+      "code": "slug-invalid",
+      "severity": "error",
+      "path": "series/voyage 2"
+    }
+  ]
+}

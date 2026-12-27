@@ -233,9 +233,20 @@ describe('CLI — validate', () => {
   });
 
   it('--ignore exclut un dossier du corpus', async () => {
-    tree({ 'c/ok/index.md': '---\ntitle: T\ndate: 2024-01-01\n---\n', 'c/_todo/Brouillon/index.md': 'sans frontmatter' });
+    tree({ 'c/ok/index.md': '---\ntitle: T\ndate: 2024-01-01\n---\n', 'c/todo/Brouillon/index.md': 'sans frontmatter' });
     expect((await run('validate', 'c')).code).toBe(1);
-    expect((await run('validate', 'c', '--ignore', '_todo/')).code).toBe(0);
+    expect((await run('validate', 'c', '--ignore', 'todo/')).code).toBe(0);
+  });
+
+  it('validate lit hyperfocale.json : un dossier hors racines avertit sans faire échouer', async () => {
+    tree({
+      'c/hyperfocale.json': '{ "version": 1, "roots": [{ "path": "galleries", "kind": "series" }] }',
+      'c/galleries/a/index.md': '---\ntitle: T\ndate: 2024-01-01\n---\n',
+      'c/egaree/index.md': 'sans frontmatter',
+    });
+    const { code, stdout } = await run('validate', 'c');
+    expect(code).toBe(0);
+    expect(stdout).toMatch(/⚠ warning\s+entry-outside-roots\s+egaree\/index\.md /);
   });
 
   describe('liens symboliques (§4.0)', () => {

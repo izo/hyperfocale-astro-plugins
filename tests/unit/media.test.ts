@@ -25,6 +25,7 @@ import { applyImageProvider, fallbackSrc, isResolvedImage } from '../../src/medi
 import * as helpers from '../../src/helpers/index.js';
 import { ORIGINAL_EXTENSIONS as SCHEMA_ORIGINAL_EXTENSIONS } from '../../src/schema.js';
 import { parseFrontmatter } from '../../src/ingest/frontmatter.js';
+import { parseCorpusConfig } from '../../src/ingest/roots.js';
 import { readSeriesMedia } from '../../src/loader.js';
 
 const FIXTURES = resolve(__dirname, '../fixtures/spec-ingestion');
@@ -481,7 +482,7 @@ function seriesFolders(root: string, rel = ''): string[] {
   const names = readdirSync(dir);
   const here = names.some((n) => /^index(\.[a-z]{2}(-[A-Z]{2})?)?\.md$/.test(n)) ? [rel] : [];
   const below = names
-    .filter((n) => n !== 'media' && statSync(join(dir, n)).isDirectory())
+    .filter((n) => n !== 'media' && !n.startsWith('_') && statSync(join(dir, n)).isDirectory())
     .flatMap((n) => seriesFolders(root, rel === '' ? n : `${rel}/${n}`));
   return [...here, ...below];
 }
@@ -506,7 +507,15 @@ describe('fixtures de la spec — rejeu des corpus', () => {
 
   it.each(validations)('%s : diagnostics de médias identiques à ceux de la fixture', async (_, fixture) => {
     const corpus = join(FIXTURES, 'corpora', fixture.corpus);
-    const roots: string[] = fixture.roots.map((r: { path: string }) => r.path);
+    // Sans `roots`, la fixture tient ses racines de `hyperfocale.json` (§1.13) ;
+    // illisible, il ne laisse aucune série à juger.
+    let roots: string[];
+    if (fixture.roots !== undefined) {
+      roots = fixture.roots.map((r: { path: string }) => r.path);
+    } else {
+      const config = parseCorpusConfig(readFileSync(join(corpus, 'hyperfocale.json')));
+      roots = config.status === 'ok' ? config.config.roots.filter((r) => r.kind === 'series').map((r) => r.path) : [];
+    }
     const inRoots = (p: string) => roots.some((r) => r === '' || p === r || p.startsWith(`${r}/`));
 
     const expected = new Map<string, string[]>();

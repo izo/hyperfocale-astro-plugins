@@ -1,0 +1,45 @@
+{
+  "format": "hyperfocale.snapshot",
+  "version": 1,
+  "id": "sha256:b1dc78eeaa78adf9a7e2998ebdf8e176bfee8dc6fe5bec3035e80011c5ace960",
+  "createdAt": "1970-01-01T00:00:00.000Z",
+  "complete": true,
+  "entries": [
+    {
+      "path": "galleries/Mes Series/2024.ete/plage/index.md",
+      "kind": "content",
+      "size": 80,
+      "hashes": {
+        "dropbox": "5b12a158ff23e0681431e8aa87600adc16a294e1d8b78883a059a1faf9f331ab",
+        "sha256": "d738957d0ead0c99ec1850950f43e10b625515ecedd653f353a5627a590922d7"
+      }
+    },
+    {
+      "path": "galleries/Notes Perso/memo.txt",
+      "kind": "other",
+      "size": 31,
+      "hashes": {
+        "dropbox": "44bb873dca113b3155d5fa94523182d1dc07750f0839ab3316522a57f5693869",
+        "sha256": "5b73d71940905dff7f5d7d71da2a81c418d9a37e86ef5eb4750ec47c1c8041c3"
+      }
+    },
+    {
+      "path": "galleries/annees--2000-/port/index.md",
+      "kind": "content",
+      "size": 79,
+      "hashes": {
+        "dropbox": "9a23b9160d4e29a51d42f1784e3257326f90ee695760387d57efed638f527562",
+        "sha256": "18636888bee6c7d9a2846716d330b95c4ea5f2922177a18427405ecbbc7015d3"
+      }
+    },
+    {
+      "path": "hyperfocale.json",
+      "kind": "other",
+      "size": 99,
+      "hashes": {
+        "dropbox": "00b45cc07beffbe538e089b1b0aaed44be53415c127951b4e1ce58ecaf49ec9d",
+        "sha256": "96e045c9af2d757c8a7f43df078c73e130f8b75500000bb505eb3d3c7fa1c685"
+      }
+    }
+  ]
+}

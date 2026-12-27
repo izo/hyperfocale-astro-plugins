@@ -1,0 +1,21 @@
+{
+  "description": "Fichiers index hors de toute racine déclarée : un `entry-outside-roots` par fichier, traduction seule et `index.md` de la racine du corpus compris, sans autre diagnostic de contenu.",
+  "corpus": "invalid-entry-outside-roots",
+  "expected": [
+    {
+      "code": "entry-outside-roots",
+      "severity": "warning",
+      "path": "egaree/index.md"
+    },
+    {
+      "code": "entry-outside-roots",
+      "severity": "warning",
+      "path": "index.md"
+    },
+    {
+      "code": "entry-outside-roots",
+      "severity": "warning",
+      "path": "portfolio/Projet_A/index.en.md"
+    }
+  ]
+}

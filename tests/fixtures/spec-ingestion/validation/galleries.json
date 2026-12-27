@@ -1,0 +1,5 @@
+{
+  "description": "Racines déclarées (§1.13) : `galleries` (series), `pages` (pages), `news` (other), clés inconnues ignorées. Aucun diagnostic : ni `date-missing` ni `media-orphan` sous `pages`, rien sous `news`. Les dossiers `_modele-serie/` et `_hors-site/` n'entrent pas au snapshot (§4.2). Sans `roots` : les racines viennent du fichier.",
+  "corpus": "galleries",
+  "expected": []
+}

@@ -7,7 +7,7 @@
 
 > Transformez un dossier de photos en galerie complète — routes, pagination, lightbox et thème — sans écrire une seule page Astro.
 
-> **Spec** : [`izo/hyperfocale-spec`](https://github.com/izo/hyperfocale-spec), **2.19-draft**. Depuis la v0.20.0, le plugin couvre la v2.11 (et en suit les évolutions jusqu'à la 2.17, plus les dossiers synchronisés de la 2.19 : l'alignement est sous « Non publié » du CHANGELOG, et ce que les tests de conformité en vérifient — comme ce qu'ils n'exercent pas — est dit sous *Ingestion → Conformité*) : les originaux (§1.9) sont ignorés — ni galerie, ni pièce jointe, ni fichier copié au build —, la garde les retire du snapshot publié (§4.11), et le profil `project` (G.12) avait son preset, retiré en 0.25.0. Un dossier de travail se publie toujours par export, jamais tel quel (G.12).
+> **Spec** : [`izo/hyperfocale-spec`](https://github.com/izo/hyperfocale-spec), **2.20-draft**. Depuis la v0.20.0, le plugin couvre la v2.11 (et en suit les évolutions jusqu'à la 2.20 : l'alignement est au CHANGELOG, et ce que les tests de conformité en vérifient — comme ce qu'ils n'exercent pas — est dit sous *Ingestion → Conformité*) : les originaux (§1.9) sont ignorés — ni galerie, ni pièce jointe, ni fichier copié au build —, la garde les retire du snapshot publié (§4.11), et le profil `project` (G.12) avait son preset, retiré en 0.25.0. Un dossier de travail se publie toujours par export, jamais tel quel (G.12).
 
 Plugin d'intégration **Astro 7** pour sites de photographie. Ajoute en une ligne de config un système complet de **séries photo** : content collection, routes automatiques, composants, helpers TypeScript et thème CSS configurable.
 
@@ -1527,7 +1527,34 @@ L'entrée racine n'importe rien de ces sous-chemins ; un test le vérifie sur le
 
 ### Données de retour — `_responses/` (spec 2.18)
 
-Le dossier `_responses/` à la **racine** du corpus est réservé aux données qu'un site dépose dans la source — les réponses d'un sondage de livraison (`_responses/<série>/poll.json`, voir `SeriesPoll`). Il est **exclu par défaut**, sans règle `ignore` : jamais énuméré par un provider, jamais dans un snapshot ni dans `publishable()`, et un delta qui ne porte que lui ne signale aucun changement. Le premier segment se compare casse ignorée (`_Responses` aussi) ; un `_responses` plus bas dans l'arborescence ou un nom voisin (`_responses-2025/`) est un dossier ordinaire. **Un corpus qui rangeait autre chose dans un `_responses/` racine le voit sortir du snapshot.**
+Le dossier `_responses/` à la **racine** du corpus est réservé aux données qu'un site dépose dans la source — les réponses d'un sondage de livraison (`_responses/<série>/poll.json`, voir `SeriesPoll`). Il est **exclu par défaut**, sans règle `ignore` : jamais énuméré par un provider, jamais dans un snapshot ni dans `publishable()`, et un delta qui ne porte que lui ne signale aucun changement. Le premier segment se compare casse ignorée (`_Responses` aussi). Depuis la 2.20, tout autre dossier en `_` est exclu de la même façon, à toute profondeur, mais ce n'est pas un dossier de retour : `writeResponse` n'y écrit pas.
+
+### Racines du corpus — `hyperfocale.json` (spec 2.20)
+
+Posé à la racine du corpus, il dit où le site lit ses séries et ses pages :
+
+```json
+{
+  "version": 1,
+  "roots": [
+    { "path": "galleries", "kind": "series" },
+    { "path": "pages", "kind": "pages" }
+  ],
+  "reserved": ["bio", "contact"]
+}
+```
+
+`kind` vaut `series`, `pages` (fichiers `.md`, ni série ni rubrique) ou `other` (publié sans être jugé). Un index hors de toute racine est signalé par `entry-outside-roots`. Pour que son dossier ne parte pas, passer les racines à `publishable` et à la garde :
+
+```ts
+const result = parseCorpusConfig(await source.read(CORPUS_CONFIG_FILE));
+if (result.status === 'invalid') throw new Error(result.reason);
+const { roots } = result.config;
+const published = await publishable(target, { roots });
+// puis guardChangeSet(changeSet, base, target, { read, policy, roots })
+```
+
+Fichier absent : comportement antérieur.
 
 Pour y écrire, passer par `writeResponse(provider, chemin, octets)` plutôt que par `provider.write()` : elle refuse tout chemin hors de `_responses/` (`ResponsePathError`) — une faute de chemin ne peut pas écrire dans une série. Un provider sans capacité d'écriture, ou un jeton Dropbox sans la portée `files.content.write`, lève `ResponseWriteUnsupportedError` : l'ingestion n'a besoin que de `files.metadata.read` et `files.content.read`, seule l'écriture de retour demande la portée de plus, et son absence ne doit jamais bloquer une publication.
 
@@ -1663,7 +1690,7 @@ La réplication des médias vers un stockage objet, le déploiement et les redir
 
 ### Conformité
 
-Le module passe toutes les fixtures cross-language de la spec (`fixtures/ingestion/`), les mêmes que lit le CMS Swift, épinglées sur `042ab7f` (2.19-draft). Les cas de provider (`providers/`, liens symboliques et marqueur iCloud) se rejouent, par le `FilesystemProvider` et l'`ICloudDriveProvider`, sur un arbre que le test crée ; celui qui demande des liens se saute là où la plateforme ne sait pas en créer. Le commit épinglé est lu dans `tests/fixtures/spec-ingestion/SOURCE`. Elles sont copiées à une ref épinglée sous `tests/fixtures/spec-ingestion/` :
+Le module passe toutes les fixtures cross-language de la spec (`fixtures/ingestion/`), les mêmes que lit le CMS Swift, épinglées sur `3dc3881` (2.20-draft). Les cas de provider (`providers/`, liens symboliques et marqueur iCloud) se rejouent, par le `FilesystemProvider` et l'`ICloudDriveProvider`, sur un arbre que le test crée ; celui qui demande des liens se saute là où la plateforme ne sait pas en créer. Le commit épinglé est lu dans `tests/fixtures/spec-ingestion/SOURCE`. Elles sont copiées à une ref épinglée sous `tests/fixtures/spec-ingestion/` :
 
 ```bash
 npm run fixtures:sync -- --ref <ref>   # recopie les fixtures d'une ref de izo/hyperfocale-spec et l'épingle dans SOURCE

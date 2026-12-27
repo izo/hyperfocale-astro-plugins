@@ -33,7 +33,8 @@ function virtualCollectionSource(options: Parameters<typeof hyperfocale>[0] = {}
 }
 
 describe('module virtuel — la collection ne charge pas de MDX (§1.12)', () => {
-  const pattern = /glob\(\{ pattern: '([^']+)'/.exec(virtualCollectionSource())?.[1] as string;
+  // Le premier motif est le motif admis ; les suivants sont des exclusions (`!`).
+  const pattern = /pattern: \['([^']+)'/.exec(virtualCollectionSource())?.[1] as string;
 
   it('le glob d\'index admet index.md, pas index.mdx', () => {
     expect(pattern).toBeDefined();

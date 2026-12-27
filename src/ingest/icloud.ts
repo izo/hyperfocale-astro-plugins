@@ -34,22 +34,43 @@ const DEFAULT_MATERIALIZE_TIMEOUT_MS = 120_000;
 // pool libuv (4 par défaut) : en laisser la moitié aux fichiers locaux.
 const MAX_DOWNLOADS = 2;
 
-const ICLOUD_DRIVE = ['Library', 'Mobile Documents', 'com~apple~CloudDocs'] as const;
+const MOBILE_DOCUMENTS = ['Library', 'Mobile Documents'] as const;
+
+/** Identifiant de conteneur, sous l'une ou l'autre forme : `iCloud.a.b` ou `iCloud~a~b`. */
+const CONTAINER = /^iCloud([.~][A-Za-z0-9-]+)+$/;
+
+/** Options d'`iCloudDrivePath`. */
+export interface ICloudDrivePathOptions {
+  /**
+   * Conteneur d'une app (`iCloud.com.exemple.app`) : le chemin part alors de son
+   * dossier `Documents` — celui que Finder et Fichiers montrent sous le nom de l'app.
+   */
+  readonly container?: string;
+}
 
 /**
  * Chemin absolu d'un dossier d'iCloud Drive sur ce Mac :
- * `~/Library/Mobile Documents/com~apple~CloudDocs/<relative>`.
+ * `~/Library/Mobile Documents/com~apple~CloudDocs/<relative>`, ou, avec
+ * `container`, `~/Library/Mobile Documents/<conteneur>/Documents/<relative>`.
  *
- * @throws si `relative` est vide, absolu, commence par `~`, ou porte un segment
- * `.` ou `..`.
+ * @throws si `relative` est absolu, commence par `~`, porte un segment `.` ou
+ * `..`, s'il est vide sans `container`, ou si `container` n'en est pas un.
  */
-export function iCloudDrivePath(relative: string, home: string = homedir()): string {
+export function iCloudDrivePath(
+  relative: string,
+  home: string = homedir(),
+  { container }: ICloudDrivePathOptions = {},
+): string {
   const refuse = (reason: string) => new Error(`[hyperfocale] iCloud Drive : chemin refusé « ${relative} », ${reason}.`);
   if (relative.startsWith('/') || relative.startsWith('~')) throw refuse('un chemin relatif à iCloud Drive est attendu');
   const segments = relative.split('/').filter((segment) => segment !== '');
-  if (segments.length === 0) throw refuse('un dossier est attendu, pas iCloud Drive entier');
   if (segments.some((segment) => segment === '.' || segment === '..')) throw refuse('segment « . » ou « .. »');
-  return join(home, ...ICLOUD_DRIVE, ...segments);
+  if (container === undefined) {
+    if (segments.length === 0) throw refuse('un dossier est attendu, pas iCloud Drive entier');
+    return join(home, ...MOBILE_DOCUMENTS, 'com~apple~CloudDocs', ...segments);
+  }
+  if (!CONTAINER.test(container)) throw refuse(`« ${container} » n'est pas un identifiant de conteneur iCloud`);
+  return join(home, ...MOBILE_DOCUMENTS, container.replaceAll('.', '~'), 'Documents', ...segments);
 }
 
 /** iCloud Drive entier, ou le dossier de tous les conteneurs iCloud. */

@@ -1,0 +1,99 @@
+{
+  "format": "hyperfocale.snapshot",
+  "version": 1,
+  "id": "sha256:55528f1fe11a37aed9e1b7d4036a8a510a03348cc02e394432446b548a851d91",
+  "createdAt": "1970-01-01T00:00:00.000Z",
+  "complete": true,
+  "entries": [
+    {
+      "path": "galleries/alsace/Index.md",
+      "kind": "content",
+      "size": 81,
+      "hashes": {
+        "dropbox": "4d747cb62c6297b78d65fa601f262f8c848af7134b74f7933798ba5a51c1ad37",
+        "sha256": "615835ba5115d161af27b288790cca364e701277aa41224e2d5ff79522880dba"
+      }
+    },
+    {
+      "path": "galleries/bretagne/index.markdown",
+      "kind": "other",
+      "size": 83,
+      "hashes": {
+        "dropbox": "243bb0e56c24e6ce1405e802a10abd8bae723f6e1146d2a7559384e18c6122d4",
+        "sha256": "9d60583ba4090c6afefe152e34f5da4e6e1e4bd41357d99db77e9edad250f011"
+      }
+    },
+    {
+      "path": "galleries/bretagne/index.md",
+      "kind": "content",
+      "size": 83,
+      "hashes": {
+        "dropbox": "243bb0e56c24e6ce1405e802a10abd8bae723f6e1146d2a7559384e18c6122d4",
+        "sha256": "9d60583ba4090c6afefe152e34f5da4e6e1e4bd41357d99db77e9edad250f011"
+      }
+    },
+    {
+      "path": "galleries/corse/Media/01.jpg",
+      "kind": "other",
+      "size": 29,
+      "hashes": {
+        "dropbox": "f1eb72ef8d4995592b5673915adecbb9f4c997578df3ef66dc44481bd4f91539",
+        "sha256": "8d2feab4ed9edbf50f09c0023367d33bd0fc2d90ac7bb08a57abaa58f3282578"
+      }
+    },
+    {
+      "path": "galleries/corse/index.md",
+      "kind": "content",
+      "size": 80,
+      "hashes": {
+        "dropbox": "c7f65e503a5267c5d1cdbe69734513322e15116a1e02d870e4d5088176d979eb",
+        "sha256": "1d0b89a0e279944b4bdca27b0201965ad526de2bae336d76ed32665108d28392"
+      }
+    },
+    {
+      "path": "galleries/drome/index.EN.md",
+      "kind": "content",
+      "size": 80,
+      "hashes": {
+        "dropbox": "61a1b08377a77ae78db722949cea7c415169650439e0736e82e916c2aa8e5888",
+        "sha256": "f54cc33e086426f7d4b66467e2b875a413cb8308bdaed66fff230f50eb9a575c"
+      }
+    },
+    {
+      "path": "galleries/drome/index.english.md",
+      "kind": "content",
+      "size": 80,
+      "hashes": {
+        "dropbox": "61a1b08377a77ae78db722949cea7c415169650439e0736e82e916c2aa8e5888",
+        "sha256": "f54cc33e086426f7d4b66467e2b875a413cb8308bdaed66fff230f50eb9a575c"
+      }
+    },
+    {
+      "path": "galleries/drome/index.md",
+      "kind": "content",
+      "size": 81,
+      "hashes": {
+        "dropbox": "2ed31f95c5e063ec03e3b5676e4d5ca64d6591546a974d2b45dc2a4905c5e23f",
+        "sha256": "08f2cc1ecaec7f1accd556ebe7b1a12baac2283c77f7deb538f1b0ff96e8d226"
+      }
+    },
+    {
+      "path": "galleries/drome/media/Index.md",
+      "kind": "media",
+      "size": 38,
+      "hashes": {
+        "dropbox": "d5efb66596e79efe23f1e992770a7e796687109de0a8fe3cc0aac2863be10945",
+        "sha256": "1945396cd23430f6bddc23b795266c54bbe6f27f85fb4d5be96b86742132fdc9"
+      }
+    },
+    {
+      "path": "hyperfocale.json",
+      "kind": "other",
+      "size": 99,
+      "hashes": {
+        "dropbox": "00b45cc07beffbe538e089b1b0aaed44be53415c127951b4e1ce58ecaf49ec9d",
+        "sha256": "96e045c9af2d757c8a7f43df078c73e130f8b75500000bb505eb3d3c7fa1c685"
+      }
+    }
+  ]
+}

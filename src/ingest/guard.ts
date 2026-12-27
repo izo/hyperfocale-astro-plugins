@@ -5,7 +5,7 @@ import { parseFrontmatter } from './frontmatter.js';
 import { verifyEntryBytes } from './hash.js';
 import { basename, compareCanonical, dirname, isIndexFile, isOriginalEntry } from './paths.js';
 import { indexFolders } from './series.js';
-import { countKind } from './snapshot.js';
+import { countKind, outsideRoots } from './snapshot.js';
 import { ENTRY_KINDS } from './types.js';
 import type { ContentChangeSet, ContentSnapshot, Diagnostic, EntryKind, SnapshotEntry } from './types.js';
 
@@ -114,6 +114,11 @@ export interface GuardOptions {
    */
   readonly read: (side: GuardSide, path: string) => Promise<Uint8Array | string>;
   readonly policy: GuardPolicy;
+  /**
+   * Racines déclarées (§1.13), les mêmes que celles passées à `publishable` :
+   * un dossier écarté de la projection ne bloque pas par sa taille.
+   */
+  readonly roots?: ReadonlyArray<{ readonly path: string }>;
 }
 
 /** Lectures simultanées de la garde. */
@@ -271,8 +276,9 @@ export async function guardChangeSet(
     });
   }
 
+  const outside = options.roots === undefined ? () => false : outsideRoots(target.entries, options.roots);
   for (const entry of target.entries) {
-    if (isOriginalEntry(entry)) continue;
+    if (isOriginalEntry(entry) || outside(entry.path)) continue;
     const limit = maxFileBytes[entry.kind];
     if (limit !== null && entry.size > limit) {
       diagnostics.push(

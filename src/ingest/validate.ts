@@ -16,6 +16,7 @@ import {
   isExcluded,
   isForbiddenIndexFile,
   isImagePath,
+  isIndexFile,
   isOriginalPath,
   isRelativeReference,
   isWithin,
@@ -26,6 +27,8 @@ import {
   urlFieldProblem,
 } from './paths.js';
 import type { UrlFieldOptions, UrlFieldProblem } from './paths.js';
+import { CORPUS_CONFIG_FILE, parseCorpusConfig, rootOfPath } from './roots.js';
+import type { CorpusConfig } from './roots.js';
 import { indexFolders, primaryIndex } from './series.js';
 import { entryStructureError, snapshotStructureError } from './snapshot.js';
 import { preview, truncate } from '../preview.js';
@@ -44,7 +47,13 @@ export interface ValidationRoot {
 export interface ValidateSnapshotOptions {
   /** Lit les fichiers index et les `images.json` (matérialisés, des racines seulement). */
   readonly read: ReadFn;
-  /** Défaut : une racine unique `''`, `dateRequired: true`. */
+  /**
+   * Racines soumises à validation. Défaut : les racines `series` du
+   * `hyperfocale.json` du snapshot (§1.13), datées ; sans ce fichier, une racine
+   * unique `''`, `dateRequired: true`. Fournies, elles l'emportent sur le
+   * fichier pour ce qui est jugé — `entry-outside-roots` et `segment-invalid`
+   * suivent toujours le fichier.
+   */
   readonly roots?: readonly ValidationRoot[];
   /** Lectures simultanées. Défaut 16. */
   readonly concurrency?: number;
@@ -58,6 +67,15 @@ export interface ValidateSnapshotOptions {
 }
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+// Un rangement n'est pas un slug : seuls ses caractères sont jugés (§1.2).
+const SEGMENT = /^[a-z0-9-]+$/;
+
+// Nom qui ressemble à un fichier index ; il n'en est un que si `isIndexFile`.
+const INDEX_LOOKALIKE = /^index(\.[a-z]{2}(-[a-z]{2})?)?\.(md|markdown)$/i;
+// Copies qu'iCloud Drive fabrique : `index 2.md`, `index.en 2.md`, `<slug> 2/`.
+// Le numéro s'arrête à 99 : `paris 2010` n'est pas une copie.
+const INDEX_COPY = /^index(\.[a-z]{2}(-[a-z]{2})?)? ([2-9]|[1-9]\d)\.md$/i;
+const FOLDER_COPY = /^[a-z0-9]+(-[a-z0-9]+)* ([2-9]|[1-9]\d)$/;
 
 // Règle de la spec invoquée par chaque code, reportée dans `Diagnostic.rule`.
 const RULES: Partial<Record<DiagnosticCode, string>> = {
@@ -65,6 +83,11 @@ const RULES: Partial<Record<DiagnosticCode, string>> = {
   'snapshot-version-unsupported': '§4.5',
   'snapshot-incomplete': '§4.5',
   'snapshot-empty': '§4.10',
+  'roots-invalid': '§1.13',
+  'entry-outside-roots': '§1.13',
+  'segment-invalid': '§1.2',
+  'index-name-invalid': '§1.2',
+  'conflicted-copy': '§4.10',
   'snapshot-id-mismatch': '§4.6',
   'entry-invalid': '§4.5',
   'entry-path-invalid': '§4.1',
@@ -103,6 +126,10 @@ const RULES: Partial<Record<DiagnosticCode, string>> = {
 };
 
 const WARNINGS = new Set<DiagnosticCode>([
+  'entry-outside-roots',
+  'segment-invalid',
+  'index-name-invalid',
+  'conflicted-copy',
   'media-orphan',
   'index-default-missing',
   'section-has-media',
@@ -224,7 +251,6 @@ export async function validateSnapshot(
   if (structure !== null) return [diagnostic(structure.code, '', `Document rejeté : ${structure.message}`)];
   const document = snapshot as { id: string; complete: boolean; entries: unknown[] };
 
-  const roots = options.roots ?? [{ path: '', dateRequired: true }];
   const concurrency = options.concurrency ?? 16;
   const diagnostics: Diagnostic[] = [];
   const push = (code: DiagnosticCode, path: string, message: string) => diagnostics.push(diagnostic(code, path, message));
@@ -292,19 +318,7 @@ export async function validateSnapshot(
     }
   }
 
-  // ── Racines ───────────────────────────────────────────────────────────────
-  const rootOf = (path: string): ValidationRoot | undefined => {
-    let best: ValidationRoot | undefined;
-    for (const root of roots) {
-      if (isWithin(path, root.path) && (best === undefined || root.path.length > best.path.length)) best = root;
-    }
-    return best;
-  };
-  const scoped = retained.filter((entry) => rootOf(entry.path) !== undefined);
   const byPath = new Map(retained.map((entry) => [entry.path, entry]));
-  const folders = indexFolders(scoped);
-
-  // ── Lecture ───────────────────────────────────────────────────────────────
   // Seules les entrées matérialisées se lisent, et leurs octets se vérifient.
   const readable = (path: string) => (byPath.get(path)?.state ?? 'materialized') === 'materialized';
   // Borne de §1.12, jugée sur la taille déclarée : un fichier trop gros n'est pas lu.
@@ -315,6 +329,97 @@ export async function validateSnapshot(
     push('entry-hash-mismatch', path, 'Octets lus différents de l\'empreinte : modifié depuis le listing, un nouveau listing s\'impose.');
     return null;
   };
+
+  // ── Racines ───────────────────────────────────────────────────────────────
+  // `hyperfocale.json` (§1.13). Présent mais inexploitable, il ne laisse pas la
+  // place au défaut : sans racines fournies, rien n'est jugé, et une erreur
+  // (`roots-invalid`, ou celle de l'entrée) retient la publication.
+  let declared: CorpusConfig | undefined;
+  const hasConfig = byPath.has(CORPUS_CONFIG_FILE);
+  if (hasConfig && readable(CORPUS_CONFIG_FILE)) {
+    const refuse = (reason: string) => push('roots-invalid', CORPUS_CONFIG_FILE, `\`${CORPUS_CONFIG_FILE}\` : ${reason}.`);
+    if (oversize(CORPUS_CONFIG_FILE)) {
+      refuse(`fichier de plus de ${MAX_READ_BYTES} octets, non lu`);
+    } else {
+      const content = await readVerified(CORPUS_CONFIG_FILE);
+      if (content !== null) {
+        const result = parseCorpusConfig(content);
+        if (result.status === 'ok') declared = result.config;
+        else refuse(result.reason);
+      }
+    }
+  }
+  const roots: readonly ValidationRoot[] =
+    options.roots ??
+    (declared !== undefined
+      ? declared.roots.filter((root) => root.kind === 'series').map(({ path }) => ({ path, dateRequired: true }))
+      : hasConfig
+        ? []
+        : [{ path: '', dateRequired: true }]);
+  const rootOf = (path: string): ValidationRoot | undefined => {
+    // Une racine `pages` ou `other` plus profonde retire son dossier de la racine `series`.
+    if (options.roots === undefined && declared !== undefined && rootOfPath(path, declared.roots)?.kind !== 'series') {
+      return undefined;
+    }
+    let best: ValidationRoot | undefined;
+    for (const root of roots) {
+      if (isWithin(path, root.path) && (best === undefined || root.path.length > best.path.length)) best = root;
+    }
+    return best;
+  };
+  const scoped = retained.filter((entry) => rootOf(entry.path) !== undefined);
+  const folders = indexFolders(scoped);
+
+  if (declared !== undefined) {
+    const carriers = indexFolders(retained);
+    for (const entry of retained) {
+      if (entry.kind === 'content' && isIndexFile(basename(entry.path)) && rootOfPath(entry.path, declared.roots) === undefined) {
+        push('entry-outside-roots', entry.path, 'Hors des racines déclarées : ce dossier n\'est pas publié.');
+      }
+    }
+    // Les rangements d'une racine `series` entrent dans les URL ; les dossiers
+    // porteurs, eux, sont jugés par `slug-invalid`.
+    for (const folder of carriers.keys()) {
+      const root = rootOfPath(folder, declared.roots);
+      if (root?.kind !== 'series' || folder === root.path) continue;
+      for (let dir = dirname(folder); dir !== root.path && dir !== ''; dir = dirname(dir)) {
+        if (!carriers.has(dir) && !SEGMENT.test(basename(dir))) {
+          push('segment-invalid', dir, `« ${basename(dir)} » porte autre chose que a-z, 0-9 et « - ».`);
+        }
+      }
+    }
+  }
+
+  // Noms que ni un fichier index ni `media/` ne portent, et copies de conflit :
+  // jugés dans les racines `series` et `pages`, avec ou sans `hyperfocale.json`.
+  const named = retained.filter(
+    (entry) => rootOf(entry.path) !== undefined || rootOfPath(entry.path, declared?.roots ?? [])?.kind === 'pages',
+  );
+  const namedCarriers = indexFolders(named);
+  const seenFolders = new Set<string>();
+  for (const entry of named) {
+    const name = basename(entry.path);
+    const rootPath = (rootOf(entry.path) ?? rootOfPath(entry.path, declared?.roots ?? []))?.path ?? '';
+    if (!dirname(entry.path).split('/').includes('media')) {
+      if (INDEX_COPY.test(name)) {
+        push('conflicted-copy', entry.path, 'Copie de conflit d\'un fichier index : elle n\'est pas lue.');
+      } else if (INDEX_LOOKALIKE.test(name) && !isIndexFile(name)) {
+        push('index-name-invalid', entry.path, 'Ce n\'est pas un fichier index : attendu `index.md` ou `index.<lang>.md`.');
+      }
+    }
+    // Seuls les segments situés sous la racine sont jugés.
+    for (let dir = dirname(entry.path); dir !== rootPath && dir !== '' && !seenFolders.has(dir); dir = dirname(dir)) {
+      seenFolders.add(dir);
+      const segment = basename(dir);
+      if (FOLDER_COPY.test(segment)) {
+        push('conflicted-copy', dir, `« ${segment} » ressemble à une copie de conflit.`);
+      } else if (segment !== 'media' && collisionKey(segment) === 'media' && !namedCarriers.has(dir)) {
+        push('index-name-invalid', dir, `« ${segment}/ » n'est pas \`media/\` : ses fichiers sont ignorés.`);
+      }
+    }
+  }
+
+  // ── Lecture ───────────────────────────────────────────────────────────────
   const indexPaths = [...folders.values()].flat();
   const parsed = await mapConcurrent(indexPaths, concurrency, async (path): Promise<ParsedIndex> => {
     const folder = dirname(path);

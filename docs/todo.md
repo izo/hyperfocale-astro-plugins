@@ -1,8 +1,8 @@
 ---
 kanban-plugin: board
 project: hyperfocale
-version: "0.27.0"
-updated: 2026-11-18
+version: "0.28.0"
+updated: 2026-12-27
 priorities:
   P0: Critique (bloquant)
   P1: Élevée (important)
