@@ -1,0 +1,72 @@
+{
+  "description": "Mêmes diagnostics avec des racines de validation configurées : elles disent quel format est jugé, elles ne bornent pas les contrôles de sécurité.",
+  "corpus": "security-roots",
+  "roots": [
+    {
+      "path": "archives",
+      "dateRequired": true
+    }
+  ],
+  "expected": [
+    {
+      "code": "index-mdx-forbidden",
+      "severity": "error",
+      "path": "egaree/index.mdx"
+    },
+    {
+      "code": "attachment-active-content",
+      "severity": "warning",
+      "path": "egaree/media/evil.svg"
+    },
+    {
+      "code": "url-scheme-forbidden",
+      "severity": "error",
+      "path": "news/galerie/images.json"
+    },
+    {
+      "code": "index-mdx-forbidden",
+      "severity": "error",
+      "path": "news/x/index.mdx"
+    },
+    {
+      "code": "attachment-active-content",
+      "severity": "warning",
+      "path": "news/x/media/evil.svg"
+    },
+    {
+      "code": "gps-precision-excessive",
+      "severity": "warning",
+      "path": "news/y/index.md"
+    },
+    {
+      "code": "private-key-suspect",
+      "severity": "warning",
+      "path": "news/y/index.md"
+    },
+    {
+      "code": "reference-unsafe",
+      "severity": "error",
+      "path": "news/y/index.md"
+    },
+    {
+      "code": "frontmatter-invalid",
+      "severity": "error",
+      "path": "news/z/index.md"
+    },
+    {
+      "code": "entry-outside-roots",
+      "severity": "warning",
+      "path": "oubliee/index.md"
+    },
+    {
+      "code": "private-type-invalid",
+      "severity": "error",
+      "path": "pages/p/index.md"
+    },
+    {
+      "code": "url-scheme-forbidden",
+      "severity": "error",
+      "path": "pages/p/index.md"
+    }
+  ]
+}

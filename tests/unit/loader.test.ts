@@ -593,7 +593,7 @@ function indexFolders(root: string, rel = ''): string[] {
 const CORPORA = readdirSync(join(FIXTURES, 'corpora')).filter((n) => statSync(join(FIXTURES, 'corpora', n)).isDirectory()).sort();
 
 /** Corpus dont un fichier index a un YAML illisible : le loader refuse de les lire. */
-const UNREADABLE = ['edge-duplicate-key', 'invalid-frontmatter-invalid'];
+const UNREADABLE = ['edge-duplicate-key', 'invalid-frontmatter-invalid', 'security-roots'];
 
 describe('seriesLoader — rejeu des corpus de la spec (#135)', () => {
   it.each(CORPORA)('%s : exclude retire exactement les `type: section`, que prepare ne voit jamais', async (name) => {

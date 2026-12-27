@@ -222,11 +222,10 @@ describe('publishable avec des racines', () => {
   });
 });
 
-describe('règles de §1.12 hors des racines jugées', () => {
+describe('contrôles de sécurité sur tout ce qui se publie (§4.10)', () => {
   const PIEGE = '---\ntitle: T\ncover: "javascript:alert(2)"\nprivate: "true"\n---\n';
-  const SECURITE = new Set(['x-index-mdx-forbidden', 'x-attachment-active-content', 'x-url-scheme-forbidden', 'x-private-type-invalid']);
 
-  it('les pages et les fichiers hors racines que garde la projection restent contrôlés', async () => {
+  it('pages, racine `other` et fichiers hors racines : codes de la spec, sans préfixe', async () => {
     const files = {
       'hyperfocale.json': CONFIG,
       'galleries/a/index.md': SERIE,
@@ -234,32 +233,50 @@ describe('règles de §1.12 hors des racines jugées', () => {
       'pages/contact/index.mdx': 'x',
       'pages/media/x.svg': 'x',
       'pages/images.json': '{ "images": ["javascript:alert(1)", "../../x.jpg"] }',
+      'news/n/index.md': PIEGE,
+      'news/n/index.mdx': 'x',
+      'news/n/images.json': '{',
       'egaree/index.mdx': 'x',
       'egaree/media/x.html': 'x',
     };
     const diagnostics = await validate(files);
     expect(codes(diagnostics)).toEqual([
-      'error x-index-mdx-forbidden egaree/index.mdx',
-      'warning x-attachment-active-content egaree/media/x.html',
-      'error x-private-type-invalid pages/contact/index.md',
-      'error x-url-scheme-forbidden pages/contact/index.md',
-      'error x-index-mdx-forbidden pages/contact/index.mdx',
-      'error x-reference-unsafe pages/images.json',
-      'error x-url-scheme-forbidden pages/images.json',
-      'warning x-attachment-active-content pages/media/x.svg',
+      'error index-mdx-forbidden egaree/index.mdx',
+      'warning attachment-active-content egaree/media/x.html',
+      'warning images-json-invalid news/n/images.json',
+      'error private-type-invalid news/n/index.md',
+      'error url-scheme-forbidden news/n/index.md',
+      'error index-mdx-forbidden news/n/index.mdx',
+      'error private-type-invalid pages/contact/index.md',
+      'error url-scheme-forbidden pages/contact/index.md',
+      'error index-mdx-forbidden pages/contact/index.mdx',
+      'error reference-unsafe pages/images.json',
+      'error url-scheme-forbidden pages/images.json',
+      'warning attachment-active-content pages/media/x.svg',
     ]);
     // Tous ces fichiers se publient : c'est bien pour cela qu'ils sont jugés.
     const { snapshot } = await corpus(files);
-    const projection = await publishable(snapshot, { roots: [{ path: 'galleries' }, { path: 'pages' }] });
+    const projection = await publishable(snapshot, {
+      roots: [{ path: 'galleries' }, { path: 'pages' }, { path: 'news' }],
+    });
     expect(projection.entries).toHaveLength(snapshot.entries.length);
   });
 
-  it('ne juge ni une racine `other`, ni un dossier écarté de la publication', async () => {
+  it('les racines de l\'appelant ne les bornent pas', async () => {
+    const diagnostics = await validate(
+      { 'hyperfocale.json': CONFIG, 'galleries/a/index.md': SERIE, 'news/n/index.md': PIEGE },
+      { roots: [{ path: 'galleries' }] },
+    );
+    expect(codes(diagnostics)).toEqual([
+      'error private-type-invalid news/n/index.md',
+      'error url-scheme-forbidden news/n/index.md',
+    ]);
+  });
+
+  it('un dossier écarté de la publication n\'en reçoit aucun', async () => {
     const diagnostics = await validate({
       'hyperfocale.json': CONFIG,
       'galleries/a/index.md': SERIE,
-      'news/n/index.md': PIEGE,
-      'news/n/index.mdx': 'x',
       'egaree/index.md': PIEGE,
       'egaree/index.mdx': 'x',
       'pages/bio.md': 'sans frontmatter',
@@ -267,7 +284,7 @@ describe('règles de §1.12 hors des racines jugées', () => {
     expect(codes(diagnostics)).toEqual(['warning entry-outside-roots egaree/index.md']);
   });
 
-  it('un frontmatter de page illisible ou trop gros ne passe pas sans contrôle', async () => {
+  it('un frontmatter illisible ou trop gros ne passe pas sans contrôle', async () => {
     const diagnostics = await validate({
       'hyperfocale.json': CONFIG,
       'galleries/a/index.md': SERIE,
@@ -275,17 +292,50 @@ describe('règles de §1.12 hors des racines jugées', () => {
       'pages/b/index.md': `${PIEGE}${'x'.repeat(1_048_576)}`,
     });
     expect(codes(diagnostics)).toEqual([
-      'error x-frontmatter-invalid pages/a/index.md',
-      'error x-frontmatter-invalid pages/b/index.md',
+      'error frontmatter-invalid pages/a/index.md',
+      'error frontmatter-invalid pages/b/index.md',
     ]);
   });
 
-  it('sans `hyperfocale.json` ou avec des `roots` fournies, aucun code `x-` de plus', async () => {
-    const files = { 'galleries/a/index.md': SERIE, 'pages/contact/index.mdx': 'x' };
-    const sans = await validate(files);
-    const fournies = await validate({ ...files, 'hyperfocale.json': CONFIG }, { roots: [{ path: 'galleries' }] });
-    expect(codes(sans)).toEqual(['error index-mdx-forbidden pages/contact/index.mdx']);
-    expect(fournies.filter((d) => SECURITE.has(d.code))).toEqual([]);
+  it.each([
+    ['espace après la clôture', '--- \nprivate: "true"\n---\n'],
+    ['lignes vides devant', '\n  \n---\nprivate: "true"\n---\n'],
+    ['BOM puis blancs', '\uFEFF \n---\nprivate: "true"\n---\n'],
+    ['langage après la clôture', '---yaml\nprivate: "true"\n---\n'],
+    ['bloc TOML', '+++\nprivate = "true"\n+++\n'],
+    ['bloc jamais refermé', '---\ntitle: T\n'],
+  ])('un bloc ouvert que le lecteur dit absent est illisible : %s', async (_, text) => {
+    const files = { 'hyperfocale.json': CONFIG, 'galleries/a/index.md': SERIE, 'news/n/index.md': text };
+    expect(codes(await validate(files))).toEqual(['error frontmatter-invalid news/n/index.md']);
+  });
+
+  it('dans une racine jugée, il reste `frontmatter-missing` (règle 5)', async () => {
+    const diagnostics = await validate({ 'hyperfocale.json': CONFIG, 'galleries/a/index.md': '--- \ntitle: T\n---\n' });
+    expect(codes(diagnostics)).toEqual(['error frontmatter-missing galleries/a/index.md']);
+  });
+
+  it('interdit tout `.mdx` sous une racine `pages`, quelles que soient les racines de l\'appelant', async () => {
+    const files = {
+      'hyperfocale.json': CONFIG,
+      'galleries/a/index.md': SERIE,
+      'pages/bio.mdx': 'x',
+      'pages/a/Notes.MDX': 'x',
+      'pages/media/x.mdx': 'x',
+      'news/n.mdx': 'x',
+    };
+    const attendu = [
+      'error x-mdx-forbidden pages/a/Notes.MDX',
+      'error x-mdx-forbidden pages/bio.mdx',
+      'error x-mdx-forbidden pages/media/x.mdx',
+    ];
+    expect(codes(await validate(files))).toEqual(attendu);
+    expect(codes(await validate(files, { roots: [{ path: 'galleries' }] }))).toEqual(attendu);
+  });
+
+  it('sans `hyperfocale.json`, rien ne s\'applique hors des racines de l\'appelant', async () => {
+    const files = { 'galleries/a/index.md': SERIE, 'pages/contact/index.mdx': 'x', 'pages/bio.mdx': 'x' };
+    expect(codes(await validate(files))).toEqual(['error index-mdx-forbidden pages/contact/index.mdx']);
+    expect(codes(await validate(files, { roots: [{ path: 'galleries' }] }))).toEqual([]);
   });
 });
 
@@ -314,6 +364,16 @@ describe('guardChangeSet avec des racines : les comptes portent sur ce qui se pu
       'guard-mass-deletion 15 séries supprimées (seuil : 10).',
     ]);
     expect(await guard(files, files, [{ path: 'galleries' }, { path: 'portfolio' }])).toEqual([]);
+  });
+
+  // Voulu par §4.11 : le site n'a que des pages à plat, mais la source porte un
+  // dossier porteur et les racines l'écartent — donc « tous ».
+  it('pages à plat et un seul dossier égaré : `guard-snapshot-empty`', async () => {
+    const files = { 'pages/bio.md': 'x', 'egaree/index.md': '---\ntitle: T\n---\n' };
+    expect(await guard(null, files, [{ path: 'galleries' }, { path: 'pages' }])).toEqual([
+      'guard-snapshot-empty Snapshot sans contenu : publication interdite.',
+    ]);
+    expect(await guard(null, { 'pages/bio.md': 'x' }, [{ path: 'pages' }])).toEqual([]);
   });
 
   it('toutes les séries écartées : `guard-snapshot-empty`, même si des pages survivent', async () => {

@@ -520,7 +520,9 @@ describe('fixtures de la spec — rejeu des corpus', () => {
 
     const expected = new Map<string, string[]>();
     for (const d of fixture.expected as Array<{ code: MediaDiagnosticCode; severity: string; path: string }>) {
-      if (!MEDIA_CODES.has(d.code)) continue;
+      // Hors des racines jugées, seuls les contrôles de sécurité de
+      // `validateSnapshot` rendent ces codes : aucune série à résoudre.
+      if (!MEDIA_CODES.has(d.code) || !inRoots(d.path)) continue;
       const key = owner(d.path);
       expected.set(key, [...(expected.get(key) ?? []), `${d.code}:${d.severity}`]);
     }

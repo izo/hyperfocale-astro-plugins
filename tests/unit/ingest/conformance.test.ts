@@ -316,10 +316,11 @@ describe('fixtures — guard/ (§4.11)', () => {
       const target = parseSnapshot(fixture.target);
       // Le changeset fourni est celui du diff : on le vérifie au passage.
       // Le diff de publication va de base à la projection publiable (§4.11).
-      const { diagnostics: _d, ...changeSet } = diffSnapshots(base, await publishable(target));
+      const { roots } = fixture;
+      const { diagnostics: _d, ...changeSet } = diffSnapshots(base, await publishable(target, { roots }));
       const { diagnostics: _e, ...expectedChangeSet } = fixture.changeSet;
       expect(changeSet).toEqual(expectedChangeSet);
-      const diagnostics = await guardChangeSet(fixture.changeSet, base, target, { read, policy: fixture.policy });
+      const diagnostics = await guardChangeSet(fixture.changeSet, base, target, { read, policy: fixture.policy, roots });
       expect(triples(diagnostics)).toEqual(fixture.expected);
     });
   }

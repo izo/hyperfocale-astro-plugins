@@ -11,6 +11,7 @@ import {
   collisionKey,
   compareCanonical,
   dirname,
+  extensionOf,
   isDefaultIndexFile,
   isActiveContentPath,
   isExcluded,
@@ -47,20 +48,19 @@ export interface ValidationRoot {
 export interface ValidateSnapshotOptions {
   /**
    * Lit les fichiers index et les `images.json` matérialisés : ceux des racines
-   * jugées et, avec un `hyperfocale.json` sans `roots`, ceux des racines `pages`
-   * pour les règles de §1.12.
+   * jugées et, avec un `hyperfocale.json`, tous ceux qui se publient, pour les
+   * contrôles de sécurité (§4.10).
    */
   readonly read: ReadFn;
   /**
    * Racines soumises à validation. Défaut : les racines `series` du
    * `hyperfocale.json` du snapshot (§1.13), datées ; sans ce fichier, une racine
    * unique `''`, `dateRequired: true`. Fournies, elles l'emportent sur le
-   * fichier pour ce qui est jugé — `entry-outside-roots` et `segment-invalid`
+   * fichier pour le format jugé — `entry-outside-roots` et `segment-invalid`
    * suivent toujours le fichier.
    *
-   * Sans `roots`, les règles de §1.12 s'évaluent aussi sur ce qui se publie
-   * hors des racines jugées — racines `pages`, fichiers hors racines que la
-   * projection garde —, codées `x-<code>`. Une racine `other` n'est pas jugée.
+   * Elles ne bornent pas les contrôles de sécurité : avec un `hyperfocale.json`,
+   * ceux-ci portent sur tout ce qui se publie (§4.10).
    */
   readonly roots?: readonly ValidationRoot[];
   /** Lectures simultanées. Défaut 16. */
@@ -77,6 +77,10 @@ export interface ValidateSnapshotOptions {
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 // Un rangement n'est pas un slug : seuls ses caractères sont jugés (§1.2).
 const SEGMENT = /^[a-z0-9-]+$/;
+
+// Début de texte, BOM déjà retiré, que le parseur d'Astro peut prendre pour
+// l'ouverture d'un frontmatter YAML ou TOML.
+const OPENS_A_FENCE = /^\s*(---|\+\+\+)/;
 
 // Nom qui ressemble à un fichier index ; il n'en est un que si `isIndexFile`.
 const INDEX_LOOKALIKE = /^index(\.[a-z]{2}(-[a-z]{2})?)?\.(md|markdown)$/i;
@@ -130,6 +134,7 @@ const RULES: Partial<Record<DiagnosticCode, string>> = {
   'index-mdx-forbidden': '§1.12',
   'url-scheme-forbidden': '§1.12',
   'reference-unsafe': '§1.12',
+  'x-mdx-forbidden': '§1.14',
   'x-schema-invalid': '§2.1',
 };
 
@@ -186,6 +191,9 @@ function parseManifest(content: Uint8Array | string): ImagesManifestDocument | n
   const result = readImagesManifest(text);
   return result.ok ? result.manifest : null;
 }
+
+const INVALID_MANIFEST =
+  'JSON illisible, bornes de lecture franchies (§1.12), racine non objet, ou clé `images` absente ou non tableau.';
 
 const URL_PROBLEMS: Readonly<Record<UrlFieldProblem, string>> = {
   'url-scheme-forbidden':
@@ -327,6 +335,8 @@ function checkManifestSafety(path: string, document: ImagesManifestDocument, rep
  * Les contrôles d'entrée (`snapshot-*`, `entry-*`) portent sur tout le
  * snapshot ; les contrôles de structure et de frontmatter sur les seules
  * racines configurées — hors racines, les fichiers sont copiés, pas validés.
+ * Avec un `hyperfocale.json`, les contrôles de sécurité (§1.12) portent en plus
+ * sur tout ce qui se publie.
  * Un snapshot se vérifie, il ne se croit pas sur parole : sa structure d'abord
  * (un document mal formé ne produit que `snapshot-invalid`), puis son `id`,
  * recalculé, et ses `kind`, confrontés au chemin. Une entrée structurellement
@@ -491,6 +501,14 @@ export async function validateSnapshot(
     }
   }
 
+  // Une page n'est jamais du MDX (§1.14). La spec ne code que `index.mdx` : les
+  // autres `.mdx` d'une racine `pages` le sont sous le préfixe `x-`.
+  for (const entry of retained) {
+    if (rootOfPath(entry.path, declared?.roots ?? [])?.kind !== 'pages' || extensionOf(entry.path) !== 'mdx') continue;
+    if (entry.kind === 'content' && isForbiddenIndexFile(basename(entry.path))) continue;
+    push('x-mdx-forbidden', entry.path, 'MDX est du code exécutable : une page est un fichier `.md` (§1.14).');
+  }
+
   // Noms que ni un fichier index ni `media/` ne portent, et copies de conflit :
   // jugés dans les racines `series` et `pages`, avec ou sans `hyperfocale.json`.
   const named = retained.filter(
@@ -555,13 +573,7 @@ export async function validateSnapshot(
     const images = document?.images ?? null;
     manifests.set(dirname(path), images);
     if (document !== null) checkManifestSafety(path, document, push);
-    if (images === null) {
-      push(
-        'images-json-invalid',
-        path,
-        'JSON illisible, bornes de lecture franchies (§1.12), racine non objet, ou clé `images` absente ou non tableau.',
-      );
-    }
+    if (images === null) push('images-json-invalid', path, INVALID_MANIFEST);
   });
 
   // ── Structure ─────────────────────────────────────────────────────────────
@@ -707,39 +719,43 @@ export async function validateSnapshot(
     }
   }
 
-  // ── Publié hors des racines jugées ────────────────────────────────────────
-  // Poser un `hyperfocale.json` ne doit rien soustraire à §1.12 : les pages et
-  // les fichiers hors racines que garde la projection se publient toujours. Les
-  // règles de série n'y valent pas ; les codes sont préfixés `x-`, la spec
-  // (§4.10) n'en émettant aucun là. Une racine `other` n'est pas jugée (§1.13).
-  if (options.roots === undefined && declared !== undefined) {
-    const report: Report = (code, path, message) =>
-      diagnostics.push({ ...diagnostic(code, path, message), code: `x-${code}` });
+  // ── Contrôles de sécurité (§4.10) ─────────────────────────────────────────
+  // Avec des racines déclarées, les règles de §1.12 portent sur toute entrée de
+  // `publishable(target)`, quels que soient le genre de sa racine et les racines
+  // de l'appelant. Celles dont le format est jugé les ont subies plus haut ; les
+  // autres ne subissent qu'elles. Un dossier écarté n'en reçoit aucun.
+  if (declared !== undefined) {
     const dropped = outsideRoots(retained, declared.roots);
-    const published = retained.filter((entry) => {
-      const kind = rootOfPath(entry.path, declared.roots)?.kind;
-      return (kind === 'pages' || kind === undefined) && !dropped(entry.path);
-    });
+    const published = retained.filter((entry) => rootOf(entry.path) === undefined && !dropped(entry.path));
     await mapConcurrent(published, concurrency, async (entry) => {
       const { path } = entry;
-      checkPathSafety(entry, report);
+      checkPathSafety(entry, push);
       const index = isIndexFile(basename(path));
       if ((!index && basename(path) !== 'images.json') || !readable(path)) return;
-      if (oversize(path)) {
-        if (index) report('frontmatter-invalid', path, `Fichier de plus de ${MAX_READ_BYTES} octets, non lu : rien ne peut y être vérifié (§1.12).`);
-        return;
+      let content: Uint8Array | string | null = null;
+      if (!oversize(path)) {
+        content = await readVerified(path);
+        if (content === null) return;
       }
-      const content = await readVerified(path);
-      if (content === null) return;
       if (!index) {
-        const document = parseManifest(content);
-        if (document !== null) checkManifestSafety(path, document, report);
+        const document = content === null ? null : parseManifest(content);
+        if (document !== null) checkManifestSafety(path, document, push);
+        if (document?.images == null) push('images-json-invalid', path, INVALID_MANIFEST);
         return;
       }
-      // Une page sans frontmatter est licite ; un frontmatter illisible ne se vérifie pas.
+      if (content === null) {
+        push('frontmatter-invalid', path, `Frontmatter illisible : fichier de plus de ${MAX_READ_BYTES} octets, non lu (§1.12).`);
+        return;
+      }
+      // Un fichier sans bloc ne déclare rien — sauf s'il s'ouvre comme un bloc :
+      // le parseur d'Astro lit `--- `, `---yaml`, `+++` ou un bloc précédé de
+      // lignes vides, que ce lecteur tient pour absents.
       const result = parseFrontmatter(content);
-      if (result.status === 'invalid') report('frontmatter-invalid', path, `Frontmatter illisible : ${result.reason}.`);
-      else if (result.status === 'ok') checkFrontmatterSafety(path, result.data, report);
+      if (result.status === 'ok') checkFrontmatterSafety(path, result.data, push);
+      else if (result.status === 'invalid') push('frontmatter-invalid', path, `Frontmatter illisible : ${result.reason}.`);
+      else if (OPENS_A_FENCE.test(decodeUtf8(content) ?? '')) {
+        push('frontmatter-invalid', path, 'Frontmatter illisible : ouverture de bloc que ce lecteur ne lit pas, un parseur plus tolérant le lirait.');
+      }
     });
   }
 

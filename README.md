@@ -1544,7 +1544,7 @@ Posé à la racine du corpus, il dit où le site lit ses séries et ses pages :
 }
 ```
 
-`kind` vaut `series`, `pages` (fichiers `.md`, ni série ni rubrique) ou `other` (publié sans être jugé). Un index hors de toute racine est signalé par `entry-outside-roots`. Pour que son dossier ne parte pas, passer les racines à `publishable` et à la garde — qui compte alors ses séries supprimées, et son `guard-snapshot-empty`, sur ce qui se publie : une racine retirée ou mal saisie ne les fait pas disparaître sans bruit :
+`kind` vaut `series`, `pages` (fichiers `.md`, ni série ni rubrique) ou `other` (publié sans que son format soit jugé). Un index hors de toute racine est signalé par `entry-outside-roots`. Pour que son dossier ne parte pas, passer les racines à `publishable` et à la garde — qui compte alors ses séries supprimées, et son `guard-snapshot-empty`, sur ce qui se publie : une racine retirée ou mal saisie ne les fait pas disparaître sans bruit :
 
 ```ts
 const result = parseCorpusConfig(await source.read(CORPUS_CONFIG_FILE));
@@ -1556,7 +1556,7 @@ const published = await publishable(target, { roots });
 
 Fichier absent : comportement antérieur.
 
-Le fichier ne soustrait rien à §1.12 : sans `roots` passées à `validateSnapshot`, les pages et les fichiers hors racines que garde la projection sont encore contrôlés, sous des codes préfixés `x-` (`x-index-mdx-forbidden`, `x-url-scheme-forbidden`…), la spec n'en émettant aucun là. Une racine `other` n'est pas jugée.
+Le fichier ne soustrait rien à §1.12 : avec lui, les contrôles de sécurité (§4.10) portent sur tout ce qui se publie — racines `pages` et `other`, fichiers hors racines que garde la projection —, avec les codes de la spec (`index-mdx-forbidden`, `url-scheme-forbidden`, `images-json-invalid`…), et les `roots` passées à `validateSnapshot` ne les bornent pas. Un `.mdx` sous une racine `pages` qui n'est pas un index donne en plus `x-mdx-forbidden`. Les autres `.md` d'une page (`pages/bio.md`) ne sont pas lus, comme le veut la spec : leur frontmatter n'est contrôlé par rien.
 
 Pour y écrire, passer par `writeResponse(provider, chemin, octets)` plutôt que par `provider.write()` : elle refuse tout chemin hors de `_responses/` (`ResponsePathError`) — une faute de chemin ne peut pas écrire dans une série. Un provider sans capacité d'écriture, ou un jeton Dropbox sans la portée `files.content.write`, lève `ResponseWriteUnsupportedError` : l'ingestion n'a besoin que de `files.metadata.read` et `files.content.read`, seule l'écriture de retour demande la portée de plus, et son absence ne doit jamais bloquer une publication.
 

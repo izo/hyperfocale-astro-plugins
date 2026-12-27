@@ -48,6 +48,7 @@ Arborescence d'entrée. Un provider filesystem la parcourt récursivement ; chaq
 | `responses` | dossier de retour `_responses/` à la racine du corpus (§4.2, v2.18) : `poll.json` et son rendu `poll.md` n'entrent pas au snapshot, qui ne compte que les trois fichiers de la série ; la série porte `private: true` et un bloc `delivery:` (G.13), que la couche 4 ne valide pas | aucun |
 | `roots` | racines de validation (`validation/roots.json`, `validation/roots-default.json`) | selon la racine |
 | `galleries` | racines déclarées par `hyperfocale.json` (`series`, `pages`, `other`) et dossiers en `_` (§1.13, §4.2) | aucun |
+| `security-roots` | contrôles de sécurité *(v2.20, §4.10)* sur tout ce qui est publié : racines `pages` et `other`, `index.mdx` et média actif hors racines, `images.json`, dossier écarté qui n'en reçoit aucun | ceux de `validation/security-roots.json` |
 | `conflicted-copy-folder` | dossier de série en copie de conflit (`voyage 2/`) | `conflicted-copy` + `slug-invalid` |
 | `invalid-<code>` | un corpus par diagnostic de validation `error` ou `warning` qui dépend du contenu | exactement `<code>` |
 | `cover-cumulative` | `cover` relatif vers un document joint absent : deux diagnostics sur le même fichier | `cover-not-found` + `cover-not-image` |
@@ -90,7 +91,7 @@ Projection publiable (§4.11) : le snapshot **sans `source`** et sans ses entré
 
 - Avec `corpus` : le snapshot validé est `snapshots/<corpus>.json`, et `read(path)` rend les octets de `corpora/<corpus>/<path>`.
 - Avec `snapshot` + `files` (au lieu de `corpus`) : le snapshot est donné inline, et `read(path)` rend les octets UTF-8 de `files[path]`. Ces octets correspondent au hash de l'entrée, sauf dans `validation/entry-hash-mismatch.json`, qui teste précisément l'écart. `files` contient tout ce que la validation a le droit de lire ; une lecture hors de `files` est un défaut d'implémentation (par exemple lire un fichier `placeholder`). Cette forme couvre les diagnostics qui ne dépendent que du snapshot (`snapshot-*`, `entry-*`) et le cas de collision de casse.
-- `roots` est toujours explicite, même quand c'est la racine par défaut — **sauf** quand le corpus porte un `hyperfocale.json` *(v2.20)* : `roots` est alors absent, et l'implémentation tire ses racines du fichier, sans aucune racine configurée.
+- `roots` est toujours explicite, même quand c'est la racine par défaut — **sauf** quand le corpus porte un `hyperfocale.json` *(v2.20)* : `roots` est alors absent, et l'implémentation tire ses racines du fichier, sans aucune racine configurée. Seule exception : `validation/security-roots-configured.json`, qui configure des racines par-dessus le fichier.
 
 ### `diff/<cas>.json`
 
@@ -106,8 +107,10 @@ Comparaison : `format`, `version`, `base`, `target` à l'identique ; `added`, `m
 
 ```json
 { "description": "…", "base": <snapshot | null>, "target": <snapshot>, "changeSet": <ContentChangeSet>,
-  "files": { "base": { "<chemin>": "<texte>" }, "target": { … } }, "policy": { … }, "expected": [ { "code", "severity", "path" } ] }
+  "files": { "base": { "<chemin>": "<texte>" }, "target": { … } }, "roots": [ { "path", "kind" } ], "policy": { … }, "expected": [ { "code", "severity", "path" } ] }
 ```
+
+`roots` *(v2.20, facultatif)* : les racines déclarées, celles du `hyperfocale.json` de `target`. Présent, il se passe à la garde et à la projection : `changeSet` est le diff de `base` vers `publishable(target)`, dossiers hors racines écartés.
 
 `changeSet` est le diff de `base` vers `publishable(target)`, fourni pour tester la garde indépendamment du diff (il est égal à ce que produit §4.7 ; sans original dans `target`, c'est le diff vers `target` lui-même). `read(côté, chemin)` rend les octets UTF-8 de `files[côté][chemin]` ; une lecture hors de `files` est un défaut d'implémentation. Ces octets correspondent au hash de l'entrée, sauf `series/divergente-2024/index.md` côté `base` dans `guard/private-fail-closed.json`, qui teste précisément l'écart. `policy` est toujours explicite : un seuil absent prend son défaut (§4.11, *v2.17*), si bien que les fixtures qui ne testent pas les défauts désactivent les seuils par `null` (`"maxFileBytes": null`…). `guard/defaults-*.json` testent les défauts, avec `policy: {}`. Comparaison des diagnostics : comme pour `validation/`.
 
@@ -201,7 +204,7 @@ Pour la même raison, aucun corpus ne contient deux noms égaux après repli de 
 | `entry-hash-mismatch` | `validation/entry-hash-mismatch.json` |
 | `slug-invalid` … `url-scheme-forbidden` | `validation/invalid-<code>.json` (corpus `invalid-<code>`), plus `validation/roots-default.json` — sauf `entry-symlink` |
 | `entry-symlink` | `providers/symlink.json` (diagnostic du provider à l'énumération, non de la validation d'un snapshot) |
-| `roots-invalid`, `entry-outside-roots`, `segment-invalid`, `index-name-invalid`, `conflicted-copy` *(v2.20)* | `validation/invalid-<code>.json` ; `validation/galleries.json` (corpus à racines sain), `validation/conflicted-copy-folder.json`, `roots/declaration.json`, `roots/outside.json` |
+| `roots-invalid`, `entry-outside-roots`, `segment-invalid`, `index-name-invalid`, `conflicted-copy` *(v2.20)* | `validation/invalid-<code>.json` ; `validation/galleries.json` (corpus à racines sain), `validation/security-roots.json` et `validation/security-roots-configured.json` (contrôles de sécurité hors des racines jugées), `validation/conflicted-copy-folder.json`, `roots/declaration.json`, `roots/outside.json` |
 | `cover-not-image`, `attachment-not-found` vers un original | `validation/originals-references.json` (snapshot inline) ; `validation/originals.json` vérifie qu'un dossier de travail sain n'en produit aucun |
 | `hash-incomparable` | `diff/incomparable.json` |
 | NFC et casse d'une référence relative (§4.10, règles 9 et 10) | `validation/references-nfc-case.json` (snapshot inline, chemins non ASCII en `\uXXXX`) |
@@ -209,10 +212,10 @@ Pour la même raison, aucun corpus ne contient deux noms égaux après repli de 
 
 | Garde (§4.11) | Fixture |
 |---|---|
-| `guard-mass-deletion` | `guard/mass-deletion-series.json` (séries), `guard/mass-deletion-media.json` (ratio de médias) |
+| `guard-mass-deletion` | `guard/mass-deletion-series.json` (séries), `guard/mass-deletion-media.json` (ratio de médias), `guard/roots-deletion.json` (séries écartées par les racines, encore dans `target`) |
 | `guard-mass-move` | `guard/mass-move.json` |
 | `guard-private-exposed` | `guard/private-exposed.json`, `guard/private-fail-closed.json` (fail-closed côté `base` : octets divergents, `placeholder`, frontmatter illisible), `guard/private-type-changed.json` (`private` devenu chaîne, `yes`, entier ou clé `Private` dans `target`) |
-| `guard-snapshot-incomplete`, `guard-snapshot-empty`, `guard-oversize` | `guard/always-active.json` |
+| `guard-snapshot-incomplete`, `guard-snapshot-empty`, `guard-oversize` | `guard/always-active.json` ; `guard/roots-empty.json` (`guard-snapshot-empty` sur `publishable(target)`), `guard/roots-empty-pages.json` (tous les dossiers porteurs écartés, une page survit) |
 | `guard-originals-excluded` | `guard/originals.json` (`count` et `bytes` comparés ; `.RAF` au-delà de `maxFileBytes.media` sans `guard-oversize`, puisqu'ils ne sont pas publiés) |
 
 Chaque fixture de garde fixe sa `policy` : les seuils réels appartiennent au consommateur.

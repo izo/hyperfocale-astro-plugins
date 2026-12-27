@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "roots": [
+    {
+      "path": "archives",
+      "kind": "series"
+    },
+    {
+      "path": "pages",
+      "kind": "pages"
+    },
+    {
+      "path": "news",
+      "kind": "other"
+    }
+  ]
+}
